@@ -19,8 +19,8 @@ GreenAir\Core\App
    ├── Router (GET/POST/PUT/PATCH/DELETE + CSRF automático em mutações)
    ├── Middleware Pipeline (CsrfMiddleware → AuthMiddleware → AdminMiddleware)
    └── Controller (Web MVC ou API JSON)
-          ├── Models (PDO Prepared Statements + allowlist de identificadores)
-          ├── Services (AuthService, StatsService, BadgeService, ExportService, UploadService)
+          ├── Models (PDO Prepared Statements + allowlist de identificadores + PasswordReset SHA-256)
+          ├── Services (AuthService, StatsService + CacheService, BadgeService, ExportService, MailService, UploadService)
           └── Views PHP (layout/base.php ou layout/admin.php)
                  ├── Vite::headTags() / Vite::scriptTags() via manifest.json
                  └── island('nome', $props) → Hidratação React 19 + TypeScript
@@ -45,6 +45,7 @@ GreenAir\Core\App
 
 - `resources/ts/main.tsx`: Engine de hidratação com `React.lazy`, `Suspense` e `IslandErrorBoundary` isolado por componente.
 - `resources/ts/lib/api.ts`: Cliente HTTP `apiFetch()` que injeta `X-CSRF-TOKEN` e resolve `BASE_URL` automaticamente, além de helpers de geocodificação direta/reversa via Nominatim.
+- `resources/ts/lib/mapTiles.ts`: Configuração centralizada de camadas cartográficas 100% gratuitas sem chave de API (**Atlas Claro OSM Editorial**, **Cartográfico Esri** e **Satélite Esri**).
 - `resources/ts/types/index.ts`: Contratos TypeScript estritos espelhando os payloads do backend PHP.
 - `resources/ts/islands/`:
   - `NavbarIsland.tsx` — Navegação editorial, popover de notificações AJAX e dropdown de conta.

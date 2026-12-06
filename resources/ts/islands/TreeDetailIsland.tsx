@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import type { TreeSuggestionItem } from '../types';
 import { apiFetch, buildUrl } from '../lib/api';
+import { createMapTileLayer } from '../lib/mapTiles';
 
 interface TreeDetailIslandProps {
     treeId: number;
@@ -71,10 +72,7 @@ export default function TreeDetailIsland({
             scrollWheelZoom: false,
         }).setView([latitude, longitude], 17);
 
-        tileRef.current = L.tileLayer(
-            'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
-            { attribution: '&copy; OpenStreetMap &copy; CARTO', maxZoom: 20 }
-        ).addTo(map);
+        tileRef.current = createMapTileLayer('editorial').addTo(map);
 
         L.marker([latitude, longitude], {
             icon: L.divIcon({
@@ -102,15 +100,7 @@ export default function TreeDetailIsland({
         if (!map) return;
         if (tileRef.current) map.removeLayer(tileRef.current);
 
-        tileRef.current = L.tileLayer(
-            satellite
-                ? 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
-                : 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
-            {
-                attribution: satellite ? '&copy; Esri Imagery' : '&copy; OpenStreetMap &copy; CARTO',
-                maxZoom: satellite ? 19 : 20,
-            }
-        ).addTo(map);
+        tileRef.current = createMapTileLayer(satellite ? 'satellite' : 'editorial').addTo(map);
     }, [satellite]);
 
     const handleCopyCoords = async () => {

@@ -22,6 +22,7 @@ import {
 import type { SpeciesItem, StatusItem, TreeMapItem } from '@/types';
 import { apiFetch, appUrl, emitToast, searchPlace, type GeocodeResult } from '@/lib/api';
 import { getStatusVisual } from '@/lib/status';
+import { createMapTileLayer, MAP_TILE_CONFIGS, type MapTileStyle } from '@/lib/mapTiles';
 
 interface MapExplorerProps {
     species: SpeciesItem[];
@@ -29,33 +30,10 @@ interface MapExplorerProps {
     isAuthenticated: boolean;
 }
 
-type TileStyle = 'voyager' | 'satellite' | 'osm';
-
-const TILE_LAYERS: Record<TileStyle, { label: string; url: string; attribution: string; maxZoom: number }> = {
-    voyager: {
-        label: 'Atlas Claro',
-        url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
-        attribution: '&copy; OpenStreetMap &copy; CARTO',
-        maxZoom: 20,
-    },
-    satellite: {
-        label: 'Satélite',
-        url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-        attribution: 'Tiles &copy; Esri',
-        maxZoom: 19,
-    },
-    osm: {
-        label: 'Ruas OSM',
-        url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-        attribution: '&copy; OpenStreetMap contributors',
-        maxZoom: 19,
-    },
-};
-
 /**
- * Ilha Cartográfica Principal — Mapa Interativo Geoespacial (Green Air v4.0)
- * Suporta pinos coloridos por status, busca textual + geocoding de endereços,
- * troca de camada (Atlas/Satélite/OSM), GPS, drawer de detalhes e exportação CSV/GeoJSON
+ * Ilha Cartográfica Principal — Mapa Interativo Geoespacial (Green Air v4.1)
+ * Provedores 100% gratuitos sem chave de API (Atlas Claro OSM, Cartográfico Esri e Satélite Esri),
+ * suporte a Viewport Bounding Box (?bounds=s,w,n,e), pinos por status, GPS e exportação CSV/GeoJSON
  */
 export default function MapExplorerIsland({ species, statuses, isAuthenticated }: MapExplorerProps) {
     const mapDivRef = useRef<HTMLDivElement>(null);
@@ -71,9 +49,11 @@ export default function MapExplorerIsland({ species, statuses, isAuthenticated }
     const [statusId, setStatusId] = useState('');
     const [sizeFilter, setSizeFilter] = useState('');
     const [searchText, setSearchText] = useState('');
+    const [boundsFilter, setBoundsFilter] = useState<string | null>(null);
+    const [viewportMoved, setViewportMoved] = useState(false);
 
     // Estado da UI cartográfica
-    const [tileStyle, setTileStyle] = useState<TileStyle>('voyager');
+    const [tileStyle, setTileStyle] = useState<MapTileStyle>('editorial');
     const [sidebarOpen, setSidebarOpen] = useState(true);
     const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
     const [selectedTree, setSelectedTree] = useState<TreeMapItem | null>(null);
@@ -82,6 +62,24 @@ export default function MapExplorerIsland({ species, statuses, isAuthenticated }
     // Busca de endereço (Nominatim)
     const [placeResults, setPlaceResults] = useState<GeocodeResult[]>([]);
     const [searchingPlace, setSearchingPlace] = useState(false);
+    const boundsEnabledRef = useRef(false);
+
+    // Sincroniza flag de bounding box ativo para o handler de moveend
+    useEffect(() => {
+        boundsEnabledRef.current = boundsFilter !== null;
+    }, [boundsFilter]);
+
+    const readCurrentBounds = (): string | null => {
+        const map = mapRef.current;
+        if (!map) return null;
+        const b = map.getBounds();
+        return [
+            b.getSouth().toFixed(6),
+            b.getWest().toFixed(6),
+            b.getNorth().toFixed(6),
+            b.getEast().toFixed(6),
+        ].join(',');
+    };
 
     // Inicializar instância única do Leaflet
     useEffect(() => {
@@ -95,11 +93,7 @@ export default function MapExplorerIsland({ species, statuses, isAuthenticated }
 
         L.control.zoom({ position: 'topright' }).addTo(map);
 
-        const cfg = TILE_LAYERS.voyager;
-        tileLayerRef.current = L.tileLayer(cfg.url, {
-            attribution: cfg.attribution,
-            maxZoom: cfg.maxZoom,
-        }).addTo(map);
+        tileLayerRef.current = createMapTileLayer('editorial').addTo(map);
 
         const cluster = L.markerClusterGroup({
             chunkedLoading: true,
@@ -124,6 +118,24 @@ export default function MapExplorerIsland({ species, statuses, isAuthenticated }
         // Fecha card de seleção ao clicar em área vazia do mapa
         map.on('click', () => setSelectedTree(null));
 
+        // Detecta movimentação do usuário para oferecer filtro espacial por área visível
+        map.on('moveend', () => {
+            if (boundsEnabledRef.current) {
+                const b = map.getBounds();
+                setBoundsFilter(
+                    [
+                        b.getSouth().toFixed(6),
+                        b.getWest().toFixed(6),
+                        b.getNorth().toFixed(6),
+                        b.getEast().toFixed(6),
+                    ].join(',')
+                );
+                setViewportMoved(false);
+            } else {
+                setViewportMoved(true);
+            }
+        });
+
         return () => {
             map.remove();
             mapRef.current = null;
@@ -133,7 +145,7 @@ export default function MapExplorerIsland({ species, statuses, isAuthenticated }
         };
     }, []);
 
-    // Alterna camada de mapa (Atlas Claro / Satélite / OSM)
+    // Alterna camada de mapa (Atlas Claro / Cartográfico / Satélite — todos sem API key)
     useEffect(() => {
         const map = mapRef.current;
         if (!map) return;
@@ -141,11 +153,7 @@ export default function MapExplorerIsland({ species, statuses, isAuthenticated }
         if (tileLayerRef.current) {
             map.removeLayer(tileLayerRef.current);
         }
-        const cfg = TILE_LAYERS[tileStyle];
-        tileLayerRef.current = L.tileLayer(cfg.url, {
-            attribution: cfg.attribution,
-            maxZoom: cfg.maxZoom,
-        }).addTo(map);
+        tileLayerRef.current = createMapTileLayer(tileStyle).addTo(map);
     }, [tileStyle]);
 
     // Ajusta viewport do Leaflet quando sidebar abre/fecha
@@ -163,8 +171,9 @@ export default function MapExplorerIsland({ species, statuses, isAuthenticated }
         if (statusId) params.set('status_id', statusId);
         if (sizeFilter) params.set('size', sizeFilter);
         if (searchText.trim()) params.set('q', searchText.trim());
+        if (boundsFilter) params.set('bounds', boundsFilter);
         return params.toString();
-    }, [speciesId, statusId, sizeFilter, searchText]);
+    }, [speciesId, statusId, sizeFilter, searchText, boundsFilter]);
 
     // Carrega árvores da API com debounce suave na busca textual
     const loadTrees = useCallback(async () => {
@@ -611,23 +620,59 @@ export default function MapExplorerIsland({ species, statuses, isAuthenticated }
                         )}
                     </button>
 
-                    {/* Seletor de Camada Base (Atlas / Satélite / OSM) */}
-                    <div className="pointer-events-auto inline-flex items-center gap-1 rounded-xl border border-line bg-surface/95 p-1 shadow-md backdrop-blur-sm">
-                        <Layers className="ml-2 mr-1 h-3.5 w-3.5 text-ink-400" />
-                        {(Object.keys(TILE_LAYERS) as TileStyle[]).map((key) => (
+                    {/* Seletor de Camada Base (Atlas Claro / Cartográfico / Satélite — sem API key) */}
+                    <div className="pointer-events-auto flex flex-wrap items-center gap-2">
+                        <div className="inline-flex items-center gap-1 rounded-xl border border-line bg-surface/95 p-1 shadow-md backdrop-blur-sm">
+                            <Layers className="ml-2 mr-1 h-3.5 w-3.5 text-ink-400" />
+                            {(Object.keys(MAP_TILE_CONFIGS) as MapTileStyle[]).map((key) => (
+                                <button
+                                    key={key}
+                                    type="button"
+                                    onClick={() => setTileStyle(key)}
+                                    className={`rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
+                                        tileStyle === key
+                                            ? 'bg-canopy-900 text-white'
+                                            : 'text-ink-600 hover:bg-surface-subtle hover:text-ink-950'
+                                    }`}
+                                >
+                                    {MAP_TILE_CONFIGS[key].label}
+                                </button>
+                            ))}
+                        </div>
+
+                        {/* Controle de Bounding Box Espacial (Buscar nesta área) */}
+                        {boundsFilter ? (
                             <button
-                                key={key}
                                 type="button"
-                                onClick={() => setTileStyle(key)}
-                                className={`rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
-                                    tileStyle === key
-                                        ? 'bg-canopy-900 text-white'
-                                        : 'text-ink-600 hover:bg-surface-subtle hover:text-ink-950'
-                                }`}
+                                onClick={() => {
+                                    setBoundsFilter(null);
+                                    setViewportMoved(false);
+                                }}
+                                className="inline-flex items-center gap-1.5 rounded-xl border border-canopy-700 bg-canopy-900 px-3 py-1.5 text-xs font-semibold text-white shadow-md hover:bg-canopy-800"
+                                title="Desativar filtro por área visível e mostrar todas as árvores"
                             >
-                                {TILE_LAYERS[key].label}
+                                <MapPin className="h-3.5 w-3.5" />
+                                Filtrando área visível
+                                <X className="h-3.5 w-3.5 opacity-80" />
                             </button>
-                        ))}
+                        ) : (
+                            viewportMoved && (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        const current = readCurrentBounds();
+                                        if (current) {
+                                            setBoundsFilter(current);
+                                            setViewportMoved(false);
+                                        }
+                                    }}
+                                    className="animate-fade-up inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface/95 px-3 py-1.5 text-xs font-semibold text-canopy-900 shadow-md backdrop-blur-sm hover:bg-canopy-50"
+                                >
+                                    <Search className="h-3.5 w-3.5 text-canopy-700" />
+                                    Buscar nesta área
+                                </button>
+                            )
+                        )}
                     </div>
                 </div>
 

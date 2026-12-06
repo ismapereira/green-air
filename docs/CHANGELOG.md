@@ -4,6 +4,21 @@ Todas as mudanças notáveis do projeto são documentadas neste arquivo.
 
 O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [4.1.0] — 2026-12-06
+
+### Correções Cartográficas, Performance, Recuperação de Senha e Testes
+
+#### Corrigido
+- **Aviso de API Key no Mapa:** substituído CARTO (`basemaps.cartocdn.com`, que passou a exigir chave de API) por módulo centralizado [resources/ts/lib/mapTiles.ts](../resources/ts/lib/mapTiles.ts) usando exclusivamente provedores gratuitos sem API Key: **Atlas Claro** (OpenStreetMap com filtro editorial `.ga-tiles-editorial`), **Cartográfico** (Esri World Topo Map) e **Satélite** (Esri World Imagery) em todas as telas com mapa (`/mapa`, `/cadastrar-arvore`, `/editar-arvore/{id}` e `/arvore/{id}`).
+
+#### Adicionado
+- **Viewport Bounding Box no Mapa (`?bounds=south,west,north,east`):** suporte em `MapController`, `Tree::forMap()` e botão **"Buscar nesta área"** em `MapExplorerIsland` + migration aditiva idempotente [2026_12_06_add_trees_spatial_index.sql](../database/migrations/2026_12_06_add_trees_spatial_index.sql) criando índice composto `idx_trees_lat_lng`.
+- **Cache de Estatísticas (`src/Services/CacheService.php`):** cache JSON em `storage/cache/` com TTL de 5 minutos em `StatsService` e invalidação automática imediata ao cadastrar, editar ou excluir árvores, espécies ou status.
+- **Recuperação de Senha via SMTP:** `src/Models/PasswordReset.php` (tokens SHA-256 de uso único, TTL 60 min), `src/Services/MailService.php` (SMTP STARTTLS/SSL sem dependências + proteção contra SMTP Header Injection + preview em `storage/logs/mail_preview.log` em desenvolvimento), rotas `/esqueci-senha` e `/redefinir-senha/{token}` e views editoriais.
+- **Suíte de Testes Automatizados (`tests/`):** runner `php tests/run.php` (`composer test` / `npm test`) com testes cobrindo `Validator`, `ExportService` (CSV/GeoJSON/CSV Injection), `CacheService`, `Router`, `Request`, `MailService`, `PasswordReset` e helpers anti-XSS.
+
+---
+
 ## [4.0.0] — 2026-12-06
 
 ### Reconstrução Completa — Arquitetura Híbrida + Design System "Herbário Contemporâneo"

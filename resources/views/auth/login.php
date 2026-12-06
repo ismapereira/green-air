@@ -59,7 +59,12 @@
                 </div>
 
                 <div>
-                    <label for="password" class="mb-1.5 block text-xs font-semibold text-ink-700">Senha</label>
+                    <div class="mb-1.5 flex items-center justify-between">
+                        <label for="password" class="block text-xs font-semibold text-ink-700">Senha</label>
+                        <a href="<?= url('esqueci-senha') ?>" class="text-xs font-semibold text-canopy-800 hover:underline">
+                            Esqueci minha senha
+                        </a>
+                    </div>
                     <input type="password" id="password" name="password"
                            required autocomplete="current-password"
                            placeholder="Sua senha"

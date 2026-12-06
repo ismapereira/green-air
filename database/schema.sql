@@ -173,6 +173,7 @@ CREATE INDEX idx_trees_species ON trees(species_id);
 CREATE INDEX idx_trees_status ON trees(status_id);
 CREATE INDEX idx_trees_user ON trees(user_id);
 CREATE INDEX idx_trees_created ON trees(created_at);
+CREATE INDEX idx_trees_lat_lng ON trees(latitude, longitude);
 CREATE INDEX idx_contributions_user ON contributions_log(user_id);
 CREATE INDEX idx_contributions_created ON contributions_log(created_at);
 CREATE INDEX idx_notifications_user ON notifications(user_id);

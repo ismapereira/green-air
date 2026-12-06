@@ -4,6 +4,7 @@ namespace GreenAir\Controllers\Admin;
 use GreenAir\Controllers\Controller;
 use GreenAir\Core\Request;
 use GreenAir\Models\Tree;
+use GreenAir\Services\StatsService;
 use GreenAir\Services\UploadService;
 use Database;
 use PDO;
@@ -84,6 +85,7 @@ class AdminTreesController extends Controller
             (new UploadService())->delete($photo, UPLOAD_TREES);
         }
 
+        StatsService::invalidateCache();
         $_SESSION['flash_success'] = 'Árvore e arquivo de foto removidos com sucesso.';
         $this->redirect('admin/arvores');
     }

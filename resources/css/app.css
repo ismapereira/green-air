@@ -146,6 +146,11 @@
     z-index: 1;
 }
 
+/* Estilo cartográfico editorial sobre tiles gratuitos OpenStreetMap (sem API key) */
+.ga-tiles-editorial {
+    filter: saturate(0.68) contrast(0.95) sepia(0.08) brightness(1.03);
+}
+
 .leaflet-pane {
     z-index: 10;
 }

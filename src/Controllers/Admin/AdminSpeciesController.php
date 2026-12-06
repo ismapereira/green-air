@@ -3,6 +3,7 @@ namespace GreenAir\Controllers\Admin;
 
 use GreenAir\Controllers\Controller;
 use GreenAir\Core\Request;
+use GreenAir\Services\StatsService;
 use Database;
 
 /**
@@ -56,6 +57,7 @@ class AdminSpeciesController extends Controller
             'sci'  => $scientific ?: null,
         ]);
 
+        StatsService::invalidateCache();
         $_SESSION['flash_success'] = 'Espécie botânica adicionada ao catálogo.';
         $this->redirect('admin/especies');
     }
@@ -80,6 +82,7 @@ class AdminSpeciesController extends Controller
             'id'   => (int) $id,
         ]);
 
+        StatsService::invalidateCache();
         $_SESSION['flash_success'] = 'Espécie atualizada com sucesso.';
         $this->redirect('admin/especies');
     }
@@ -100,6 +103,7 @@ class AdminSpeciesController extends Controller
         }
 
         $db->prepare("DELETE FROM tree_species WHERE id = :id")->execute(['id' => (int) $id]);
+        StatsService::invalidateCache();
         $_SESSION['flash_success'] = 'Espécie removida do catálogo.';
         $this->redirect('admin/especies');
     }

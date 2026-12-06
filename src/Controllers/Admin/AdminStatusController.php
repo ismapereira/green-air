@@ -3,6 +3,7 @@ namespace GreenAir\Controllers\Admin;
 
 use GreenAir\Controllers\Controller;
 use GreenAir\Core\Request;
+use GreenAir\Services\StatsService;
 use Database;
 
 /**
@@ -56,6 +57,7 @@ class AdminStatusController extends Controller
             'desc' => $description ?: null,
         ]);
 
+        StatsService::invalidateCache();
         $_SESSION['flash_success'] = 'Status de conservação adicionado.';
         $this->redirect('admin/status');
     }
@@ -80,6 +82,7 @@ class AdminStatusController extends Controller
             'id'   => (int) $id,
         ]);
 
+        StatsService::invalidateCache();
         $_SESSION['flash_success'] = 'Status atualizado com sucesso.';
         $this->redirect('admin/status');
     }
@@ -100,6 +103,7 @@ class AdminStatusController extends Controller
         }
 
         $db->prepare("DELETE FROM tree_status WHERE id = :id")->execute(['id' => (int) $id]);
+        StatsService::invalidateCache();
         $_SESSION['flash_success'] = 'Status removido com sucesso.';
         $this->redirect('admin/status');
     }

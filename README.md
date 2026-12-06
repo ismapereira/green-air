@@ -10,13 +10,13 @@ Green Air conecta cidadãos, pesquisadores e gestores públicos para mapear, ide
 
 ### Núcleo Público & Dados Abertos
 - **Homepage Editorial ("Herbário Contemporâneo"):** apresentação do acervo vivo, barra de telemetria animada e espécimes recém-catalogados.
-- **Mapa Interativo Avançado (`/mapa`):** marcadores coloridos por estado de conservação, alternância entre **Atlas Claro (CartoDB Voyager)**, **Satélite (Esri World Imagery)** e **OpenStreetMap**, busca de árvores e endereços (Nominatim), localização GPS, painel lateral/mobile recolhível e prévia rápida do espécime.
+- **Mapa Interativo Avançado (`/mapa`):** marcadores coloridos por estado de conservação, camadas 100% gratuitas sem chave de API (**Atlas Claro OSM Editorial**, **Cartográfico Esri** e **Satélite Esri**), busca de árvores e endereços (Nominatim), filtro espacial por **Viewport Bounding Box ("Buscar nesta área")**, localização GPS, painel lateral/mobile recolhível e prévia rápida do espécime.
 - **Catálogo Botânico (`/arvores`):** galeria pesquisável, filtrável por espécie, status e porte, ordenável e paginada.
 - **Ficha Botânica (`/arvore/{id}`):** código editorial (`#GA-0001`), fotografia com Lightbox em tela cheia, mini-mapa interativo com botão de rotas e cópia de coordenadas, além de **Sugestões Colaborativas de Atualização** (`tree_suggestions`).
 - **Estatísticas & Dados Abertos (`/estatisticas`):** gráficos Chart.js interativos, estimativas de sequestro de CO₂, cobertura de sombra e taxa de saúde arbórea, com download direto em **CSV (UTF-8)** e **GeoJSON (RFC 7946)**.
 
 ### Conta, Gamificação & Comunidade
-- **Autenticação Segura:** login com rate limiting, proteção CSRF automática e prevenção contra session fixation.
+- **Autenticação Segura & Recuperação de Senha:** login com rate limiting, proteção CSRF automática, prevenção contra session fixation e fluxo completo `/esqueci-senha` + `/redefinir-senha/{token}` via SMTP (tokens SHA-256 com expiração de 60 min e preview em log no modo desenvolvimento).
 - **Estúdio de Cadastro/Edição (`/cadastrar-arvore`):** captura de GPS, mapa com pino arrastável, geocodificação reversa automática de endereço, dropzone de foto com preview e compressão client-side, busca de espécies com atalho *"Não sei a espécie"*.
 - **Painel do Contribuidor (`/painel`), Perfil (`/perfil`), Conquistas (`/badges`) e Ranking (`/ranking`):** progresso de nível, barra de progresso real por critério de conquista e gestão das próprias árvores (incluindo exclusão segura com modal de confirmação).
 - **Notificações Interativas (`/notificacoes` + Sino na Navbar):** leitura individual e em massa via AJAX sem recarregar a página.
@@ -63,6 +63,8 @@ Acesse via XAMPP em `http://localhost/Desenvolvimentos/green-air/`.
 
 ```bash
 npm run typecheck   # Verifica tipagem TypeScript estrita (tsc --noEmit)
+npm test            # Executa typecheck TypeScript + suíte de testes PHP (tests/run.php)
+composer test       # Executa apenas a suíte de testes unitários e de segurança PHP
 npm run build       # Gera build de produção otimizado em public/assets/build/
 npm run dev         # Servidor HMR Vite (opcional com VITE_DEV_SERVER=true no .env)
 ```
@@ -71,7 +73,7 @@ npm run dev         # Servidor HMR Vite (opcional com VITE_DEV_SERVER=true no .e
 
 ## API Pública & Dados Abertos
 
-- `GET /api/mapa/arvores?species_id=&status_id=&size=&q=` — Lista enriquecida de árvores em JSON.
+- `GET /api/mapa/arvores?species_id=&status_id=&size=&q=&bounds=south,west,north,east` — Lista enriquecida de árvores em JSON (com suporte a Viewport Bounding Box).
 - `GET /api/arvores/export?format=geojson` — Exportação GeoJSON (RFC 7946) pronta para QGIS/Mapbox.
 - `GET /api/arvores/export?format=csv` — Planilha CSV UTF-8 com BOM compatível com Excel.
 - `GET /api/estatisticas` — Resumo consolidado, séries dos gráficos e impacto ecológico estimado.

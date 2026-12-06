@@ -10,6 +10,7 @@ use GreenAir\Models\User;
 use GreenAir\Services\UploadService;
 use GreenAir\Services\BadgeService;
 use GreenAir\Services\AuthService;
+use GreenAir\Services\StatsService;
 use Database;
 
 /**
@@ -111,7 +112,8 @@ class TreeCrudController extends Controller
             return $newId;
         });
 
-        // Verificar conquistas e atualizar sessão
+        // Verificar conquistas, invalidar cache de estatísticas e atualizar sessão
+        StatsService::invalidateCache();
         $newBadges = (new BadgeService())->checkAndAward((int) $user['id']);
         (new AuthService())->refreshSession((int) $user['id']);
 
@@ -235,6 +237,7 @@ class TreeCrudController extends Controller
             'tree_id' => (int) $id,
         ]);
 
+        StatsService::invalidateCache();
         $_SESSION['flash_success'] = 'Ficha da árvore atualizada com sucesso!';
         $this->redirect('arvore/' . (int) $id);
     }
@@ -260,6 +263,7 @@ class TreeCrudController extends Controller
             (new UploadService())->delete($photo, UPLOAD_TREES);
         }
 
+        StatsService::invalidateCache();
         $_SESSION['flash_success'] = 'Registro da árvore removido permanentemente.';
         $this->redirect('painel');
     }

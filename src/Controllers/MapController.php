@@ -129,6 +129,30 @@ class MapController extends Controller
             $filters['q'] = mb_substr($q, 0, 120);
         }
 
+        // Filtro de Viewport Bounding Box: bounds=south,west,north,east
+        $boundsRaw = trim((string) $request->query('bounds', ''));
+        if ($boundsRaw !== '') {
+            $parts = explode(',', $boundsRaw);
+            if (count($parts) === 4 && array_reduce($parts, static fn(bool $ok, string $v) => $ok && is_numeric($v), true)) {
+                $south = (float) $parts[0];
+                $west  = (float) $parts[1];
+                $north = (float) $parts[2];
+                $east  = (float) $parts[3];
+
+                if (
+                    $south >= -90.0 && $north <= 90.0 && $south <= $north &&
+                    $west >= -180.0 && $east <= 180.0 && $west <= $east
+                ) {
+                    $filters['bounds'] = [
+                        'south' => $south,
+                        'west'  => $west,
+                        'north' => $north,
+                        'east'  => $east,
+                    ];
+                }
+            }
+        }
+
         return $filters;
     }
 }

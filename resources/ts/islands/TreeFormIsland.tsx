@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import type { SpeciesOption, StatusOption, TreeFormInitial } from '../types';
 import { geocodeAddress, getCsrfToken, reverseGeocode } from '../lib/api';
+import { createMapTileLayer } from '../lib/mapTiles';
 
 interface TreeFormIslandProps {
     mode: 'create' | 'edit';
@@ -198,10 +199,7 @@ export default function TreeFormIsland({
             hasInitialCoords ? 17 : 13
         );
 
-        tileRef.current = L.tileLayer(
-            'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
-            { attribution: '&copy; OpenStreetMap &copy; CARTO', maxZoom: 20 }
-        ).addTo(map);
+        tileRef.current = createMapTileLayer('editorial').addTo(map);
 
         mapRef.current = map;
 
@@ -228,15 +226,7 @@ export default function TreeFormIsland({
         if (!map) return;
         if (tileRef.current) map.removeLayer(tileRef.current);
 
-        tileRef.current = L.tileLayer(
-            satellite
-                ? 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
-                : 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
-            {
-                attribution: satellite ? '&copy; Esri Imagery' : '&copy; OpenStreetMap &copy; CARTO',
-                maxZoom: satellite ? 19 : 20,
-            }
-        ).addTo(map);
+        tileRef.current = createMapTileLayer(satellite ? 'satellite' : 'editorial').addTo(map);
     }, [satellite]);
 
     const handleSearchPlace = async () => {

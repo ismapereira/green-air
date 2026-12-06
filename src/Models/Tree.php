@@ -270,6 +270,16 @@ class Tree extends Model
             $params['q4'] = $term;
         }
 
+        // Filtro espacial por Viewport Bounding Box (utiliza idx_trees_lat_lng)
+        if (!empty($filters['bounds']) && is_array($filters['bounds'])) {
+            $b = $filters['bounds'];
+            $conditions[] = '(t.latitude BETWEEN :b_south AND :b_north AND t.longitude BETWEEN :b_west AND :b_east)';
+            $params['b_south'] = (float) $b['south'];
+            $params['b_north'] = (float) $b['north'];
+            $params['b_west']  = (float) $b['west'];
+            $params['b_east']  = (float) $b['east'];
+        }
+
         $whereSql = !empty($conditions) ? 'WHERE ' . implode(' AND ', $conditions) : '';
         return [$whereSql, $params];
     }

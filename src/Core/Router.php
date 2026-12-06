@@ -99,6 +99,11 @@ class Router
 
         $allMiddlewares = array_values(array_unique(array_merge($this->groupMiddlewares, $middlewares)));
 
+        // Injeta proteção CSRF automaticamente em todas as rotas de mutação
+        if (in_array($method, ['POST', 'PUT', 'PATCH', 'DELETE'], true) && !in_array('csrf', $allMiddlewares, true)) {
+            array_unshift($allMiddlewares, 'csrf');
+        }
+
         $this->routes[] = [
             'method'      => $method,
             'path'        => $fullPath,

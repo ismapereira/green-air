@@ -41,12 +41,16 @@ $router->get('/api/arvores/export', [MapController::class, 'export']);
 $router->get('/api/estatisticas', [PublicController::class, 'apiStats']);
 
 // ============================================================
-// Autenticação
+// Autenticação & Recuperação de Senha (SMTP)
 // ============================================================
 $router->get('/login', [AuthController::class, 'loginForm']);
 $router->post('/login', [AuthController::class, 'login']);
 $router->get('/registro', [AuthController::class, 'registerForm']);
 $router->post('/registro', [AuthController::class, 'register']);
+$router->get('/esqueci-senha', [AuthController::class, 'forgotForm']);
+$router->post('/esqueci-senha', [AuthController::class, 'sendResetLink']);
+$router->get('/redefinir-senha/{token}', [AuthController::class, 'resetForm']);
+$router->post('/redefinir-senha/{token}', [AuthController::class, 'resetPassword']);
 $router->get('/logout', [AuthController::class, 'logout']);
 $router->post('/logout', [AuthController::class, 'logout']);
 
