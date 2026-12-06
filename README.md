@@ -1,4 +1,12 @@
-# Green Air v4.0 — Atlas Colaborativo de Árvores Urbanas
+# Green Air v4.1 — Atlas Colaborativo de Árvores Urbanas
+
+<div align="center">
+
+[![Estrelas](https://img.shields.io/github/stars/ismapereira/green-air?style=flat-square&color=143627)](https://github.com/ismapereira/green-air/stargazers) [![Forks](https://img.shields.io/github/forks/ismapereira/green-air?style=flat-square&color=1B5036)](https://github.com/ismapereira/green-air/network/members) [![Issues](https://img.shields.io/github/issues/ismapereira/green-air?style=flat-square&color=C26D3A)](https://github.com/ismapereira/green-air/issues) ![Último Commit](https://img.shields.io/github/last-commit/ismapereira/green-air?style=flat-square&color=2B7D54) ![Licença](https://img.shields.io/badge/Licença-MIT-143627?style=flat-square)
+
+![PHP](https://img.shields.io/badge/PHP-8.2+-777BB4?style=flat-square&logo=php&logoColor=white) ![React](https://img.shields.io/badge/React-19-20232A?style=flat-square&logo=react&logoColor=61DAFB) ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?style=flat-square&logo=typescript&logoColor=white) ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white) ![Vite](https://img.shields.io/badge/Vite-6-646CFF?style=flat-square&logo=vite&logoColor=white) ![Leaflet](https://img.shields.io/badge/Leaflet-1.9-199900?style=flat-square&logo=leaflet&logoColor=white) ![MySQL](https://img.shields.io/badge/MySQL-Database-4479A1?style=flat-square&logo=mysql&logoColor=white)
+
+</div>
 
 **Plataforma open-source de georreferenciamento, catalogação botânica e dados abertos para arborização urbana.**
 
