@@ -1,0 +1,298 @@
+/* ==========================================================================
+ * Green Air v4.0 — Design System "Herbário Contemporâneo"
+ * Estética Editorial Botânico Premium · Tailwind CSS v4 CSS-first (@theme)
+ * ========================================================================== */
+
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+@import "leaflet.markercluster/dist/MarkerCluster.css";
+
+/* Escaneia templates PHP e Ilhas React/TSX para gerar apenas classes utilizadas */
+@source "../views/**/*.php";
+@source "../ts/**/*.{ts,tsx}";
+
+@theme {
+    /* Tipografia Editorial + Geométrica + Tabular */
+    --font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
+    --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+    /* Superfícies — Papel de Herbário e Linho Quente */
+    --color-canvas: #F9F8F4;
+    --color-surface: #FFFFFF;
+    --color-surface-subtle: #F2EFE9;
+    --color-linen: #F2EFE9;
+    --color-line: #E5E1D8;
+    --color-stone-line: #E5E1D8;
+    --color-line-strong: #D3CCC0;
+
+    /* Tinta — Neutros Orgânicos com Alto Contraste */
+    --color-ink-950: #151A17;
+    --color-ink-900: #1B231E;
+    --color-ink-800: #252E28;
+    --color-ink-700: #36403A;
+    --color-ink-600: #4A554E;
+    --color-ink-500: #636F68;
+    --color-ink-400: #7F8B84;
+    --color-ink-300: #A5AFA9;
+
+    /* Dominante — Verde Mata Atlântica (Canopy) */
+    --color-canopy-50: #EEF6F1;
+    --color-canopy-100: #D7EADD;
+    --color-canopy-200: #B0D6BF;
+    --color-canopy-300: #7DBB97;
+    --color-canopy-400: #4A9B70;
+    --color-canopy-500: #2B7D54;
+    --color-canopy-600: #206342;
+    --color-canopy-700: #1B5036;
+    --color-canopy-800: #173F2B;
+    --color-canopy-900: #143627;
+    --color-canopy-950: #0B2117;
+
+    /* Acento Cirúrgico — Terracota Botânico */
+    --color-terracotta-50: #FCF4EE;
+    --color-terracotta-100: #F6E2D3;
+    --color-terracotta-200: #EAC3A8;
+    --color-terracotta-300: #DFAB88;
+    --color-terracotta-500: #C26D3A;
+    --color-terracotta-600: #A5582A;
+    --color-terracotta-700: #87451F;
+
+    /* Semântica de Saúde Arbórea */
+    --color-status-healthy: #1E7F4E;
+    --color-status-pruning: #C97A16;
+    --color-status-risk: #C43E3E;
+    --color-status-sick: #7C4DBA;
+
+    /* Sombras editoriais suaves (sem peso artificial) */
+    --shadow-card: 0 1px 2px rgba(21, 26, 23, 0.04), 0 6px 20px -12px rgba(20, 54, 39, 0.08);
+    --shadow-elevated: 0 12px 32px -12px rgba(20, 54, 39, 0.16), 0 2px 6px rgba(21, 26, 23, 0.04);
+    --shadow-float: 0 12px 32px -10px rgba(20, 54, 39, 0.2), 0 2px 8px rgba(21, 26, 23, 0.06);
+}
+
+/* ==========================================================================
+ * Base Editorial — Sem transição global em * (preserva 60fps no Leaflet)
+ * ========================================================================== */
+@layer base {
+    html {
+        background-color: var(--color-canvas);
+        color: var(--color-ink-950);
+        font-family: var(--font-sans);
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+    }
+
+    h1, h2, h3, .font-editorial {
+        font-family: var(--font-display);
+        font-variation-settings: "SOFT" 40, "WONK" 0;
+    }
+
+    ::selection {
+        background-color: var(--color-canopy-100);
+        color: var(--color-canopy-950);
+    }
+
+    /* Scrollbar sutil e limpa */
+    ::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+        background: var(--color-surface-subtle);
+    }
+    ::-webkit-scrollbar-thumb {
+        background: var(--color-line-strong);
+        border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+        background: var(--color-canopy-400);
+    }
+}
+
+/* ==========================================================================
+ * Assinatura Visual — Prancha de Herbário & Atlas Cartográfico
+ * ========================================================================== */
+.herbarium-grid {
+    background-image:
+        linear-gradient(to right, rgba(20, 54, 39, 0.045) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(20, 54, 39, 0.045) 1px, transparent 1px);
+    background-size: 40px 40px;
+}
+
+.specimen-card,
+.plate-card {
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-line);
+    box-shadow: var(--shadow-card);
+    transition: border-color 180ms ease, box-shadow 220ms ease, transform 220ms ease;
+}
+
+.specimen-card:hover,
+.plate-card:hover {
+    border-color: var(--color-line-strong);
+    box-shadow: var(--shadow-elevated);
+}
+
+.tabular-nums {
+    font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+ * Skin Editorial para Leaflet + MarkerCluster (z-index seguro abaixo da navbar)
+ * ========================================================================== */
+.leaflet-container {
+    font-family: var(--font-sans) !important;
+    background: #EBE8DF !important;
+    z-index: 1;
+}
+
+.leaflet-pane {
+    z-index: 10;
+}
+
+.leaflet-top,
+.leaflet-bottom {
+    z-index: 20;
+}
+
+.leaflet-control-zoom {
+    border: 1px solid var(--color-line) !important;
+    border-radius: 0.75rem !important;
+    overflow: hidden;
+    box-shadow: var(--shadow-card) !important;
+}
+
+.leaflet-control-zoom a {
+    background-color: #FFFFFF !important;
+    color: var(--color-ink-800) !important;
+    border-bottom-color: var(--color-line) !important;
+    width: 34px !important;
+    height: 34px !important;
+    line-height: 34px !important;
+    font-size: 16px !important;
+}
+
+.leaflet-control-zoom a:hover {
+    background-color: var(--color-canopy-50) !important;
+    color: var(--color-canopy-900) !important;
+}
+
+.leaflet-control-attribution {
+    background: rgba(249, 248, 244, 0.85) !important;
+    color: var(--color-ink-500) !important;
+    font-size: 10px !important;
+    border-top-left-radius: 6px;
+}
+
+/* Pinos customizados por status de conservação */
+.ga-pin-wrapper,
+.ga-tree-marker-wrapper {
+    background: transparent !important;
+    border: none !important;
+}
+
+.ga-tree-pin {
+    width: 32px;
+    height: 32px;
+    border-radius: 9999px 9999px 9999px 0;
+    transform: rotate(-45deg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2.5px solid #FFFFFF;
+    box-shadow: 0 6px 14px rgba(11, 33, 23, 0.28);
+    transition: transform 160ms ease, box-shadow 160ms ease;
+}
+
+.ga-tree-pin svg {
+    transform: rotate(45deg);
+}
+
+.ga-tree-pin:hover,
+.ga-tree-pin.is-selected {
+    transform: rotate(-45deg) scale(1.18);
+    box-shadow: 0 10px 20px rgba(11, 33, 23, 0.36);
+}
+
+.ga-tree-pin-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 9999px;
+    background: #FFFFFF;
+    transform: rotate(45deg);
+}
+
+/* Clusters cartográficos */
+.ga-cluster-icon,
+.ga-cluster-wrapper {
+    background: transparent !important;
+    border: none !important;
+}
+
+.ga-cluster-badge {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9999px;
+    background-color: #143627;
+    color: #FFFFFF;
+    font-family: var(--font-mono);
+    font-weight: 600;
+    font-size: 12px;
+    border: 3px solid rgba(255, 255, 255, 0.92);
+    box-shadow: 0 8px 18px rgba(11, 33, 23, 0.25);
+}
+
+.ga-cluster-sm {
+    width: 34px;
+    height: 34px;
+    background-color: #206342;
+}
+
+.ga-cluster-md {
+    width: 42px;
+    height: 42px;
+    background-color: #143627;
+}
+
+.ga-cluster-lg {
+    width: 50px;
+    height: 50px;
+    background-color: #C26D3A;
+}
+
+/* Pulso GPS do usuário no mapa */
+.ga-gps-dot {
+    width: 16px;
+    height: 16px;
+    border-radius: 9999px;
+    background: #206342;
+    border: 3px solid #FFFFFF;
+    box-shadow: 0 0 0 8px rgba(32, 99, 66, 0.22);
+    animation: ga-gps-pulse 2s infinite;
+}
+
+@keyframes ga-gps-pulse {
+    0%, 100% {
+        box-shadow: 0 0 0 6px rgba(32, 99, 66, 0.26);
+    }
+    50% {
+        box-shadow: 0 0 0 14px rgba(32, 99, 66, 0.06);
+    }
+}
+
+/* Animação discreta de entrada para toasts e painéis */
+@keyframes ga-fade-up {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.animate-fade-up {
+    animation: ga-fade-up 240ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}

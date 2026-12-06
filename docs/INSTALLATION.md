@@ -1,103 +1,48 @@
-# Instalação
+# Guia de Instalação — Green Air v4.0
 
-Este guia cobre a instalação local (principalmente **XAMPP/Apache**) e as opções de configuração do servidor.
+## Pré-requisitos
+- **PHP 8.2+** com extensões `pdo_mysql`, `fileinfo`, `mbstring` e `json`
+- **MySQL 5.7+** ou **MariaDB 10.4+**
+- **Apache** com `mod_rewrite` habilitado (ex: XAMPP)
+- **Composer 2+**
+- **Node.js 18+** e **npm 9+**
 
-## Pré‑requisitos
+---
 
-- **PHP 7.4+** (recomendado 8.x) com extensões: `PDO`, `pdo_mysql`, `mbstring`, `fileinfo`, `json`
-- **MySQL 5.7+** ou **MariaDB**
-- **Apache** com `mod_rewrite` habilitado (XAMPP já inclui)
-
-## Instalação local (XAMPP no Windows)
-
-### 1) Colocar o projeto no `htdocs`
-
-Exemplo:
-
-- `C:\xampp\htdocs\Desenvolvimentos\green-air\`
-
-O front controller do app é `public/index.php`.
-
-### 2) Criar o banco e as tabelas
-
-Importe o arquivo `database.sql` no MySQL (via **phpMyAdmin** ou CLI):
+## Passo a Passo (XAMPP / Windows ou Linux)
 
 ```bash
-mysql -u root -p < database.sql
+# 1. Instalar autoload PHP (PSR-4)
+composer install
+
+# 2. Instalar dependências Frontend (React 19, TypeScript, Tailwind v4, Leaflet, Chart.js)
+npm install
+
+# 3. Compilar assets de produção para public/assets/build/
+npm run build
+
+# 4. Configurar variáveis de ambiente
+cp .env.example .env
 ```
 
-Isso cria o banco `green_air`, as tabelas e o usuário admin.
-
-### 3) Aplicar migração v2.0
-
-Execute o script de migração que adiciona novas tabelas e colunas:
-
-```bash
-mysql -u root -p green_air < database/migration_v2.sql
+Edite `.env` com as credenciais do banco MySQL:
+```ini
+DB_HOST=localhost
+DB_NAME=green_air
+DB_USER=root
+DB_PASS=
+APP_ENV=development
+APP_DEBUG=true
 ```
 
-> **Nota**: a migração é idempotente — pode ser executada mais de uma vez sem efeitos colaterais (erros de "duplicate column/key" são esperados na reaplicação).
+### Criar ou preservar o banco `green_air`
+- **Instalação nova:** importe [database/schema.sql](../database/schema.sql) e [database/seeds.sql](../database/seeds.sql).
+- **Atualização de v3.x para v4.0:** nenhuma alteração destrutiva é necessária — o banco `green_air` existente é 100% compatível e preservado.
 
-### 4) Configurar o `.env`
+---
 
-Na raiz do projeto, copie `.env.example` para `.env` e preencha suas credenciais.
+## Desenvolvimento Local
 
-Detalhes em `CONFIGURATION.md`.
-
-### 5) Garantir permissões de escrita
-
-O projeto precisa escrever em:
-
-- `uploads/trees/`
-- `uploads/users/`
-- `storage/cache/`
-
-Em Windows (XAMPP) normalmente funciona sem ajustes. Em Linux, ajuste ownership/permissões conforme o usuário do PHP/Apache.
-
-### 6) Acessar no navegador
-
-#### Opção A (mais simples no XAMPP)
-
-Mantenha o DocumentRoot do Apache em `htdocs` e acesse a pasta `public` pela URL:
-
-- `http://localhost/Desenvolvimentos/green-air/public/`
-
-#### Opção B (recomendado): DocumentRoot apontando para `public/`
-
-Crie um VirtualHost apontando para `...green-air/public`. Assim a URL fica mais limpa (sem `/public`).
-
-## mod_rewrite e `.htaccess` (rotas amigáveis)
-
-As rotas do projeto dependem do rewrite em `public/.htaccess`:
-
-- `public/.htaccess` reescreve tudo para `public/index.php`
-
-Se você ver **404** ao acessar `/login`, `/mapa`, `/painel`, etc:
-
-- Verifique se `mod_rewrite` está habilitado no Apache
-- Garanta `AllowOverride All` no diretório do seu projeto/DocumentRoot
-- Reinicie o Apache pelo painel do XAMPP
-
-Checklist e passos detalhados em `TROUBLESHOOTING.md`.
-
-## Usuário admin
-
-- **E-mail**: `admin@greenair.com`
-- **Senha**: `admin123`
-- **Role**: `admin` (acesso ao painel administrativo)
-
-Se por algum motivo o admin não for criado, rode:
-
-```bash
-php scripts/seed_admin.php
-```
-
-## Dependências externas (CDN)
-
-O projeto carrega as seguintes bibliotecas via CDN (não precisa instalar nada):
-
-- Bootstrap 5.3 + Bootstrap Icons
-- Google Fonts (Inter)
-- AOS (Animate On Scroll)
-- Leaflet + MarkerCluster
-- Chart.js (admin)
+- **Modo padrão (recomendado no XAMPP):** rode `npm run build` após alterações em CSS/TSX e acesse `http://localhost/Desenvolvimentos/green-air/`.
+- **Modo HMR (Hot Module Replacement):** adicione `VITE_DEV_SERVER=true` no `.env` e execute `npm run dev` em paralelo ao Apache.
+- **Verificação de tipos:** execute `npm run typecheck` para validar todo o código TypeScript.

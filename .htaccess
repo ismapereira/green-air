@@ -1,7 +1,7 @@
+# Green Air v4.0 — Redireciona requisições da aplicação para public/ preservando uploads/
 <IfModule mod_rewrite.c>
     RewriteEngine On
-
-    # Redirecionar todas as requisições para public/
+    RewriteRule ^uploads/ - [L]
     RewriteRule ^$ public/ [L]
     RewriteRule (.*) public/$1 [L]
 </IfModule>

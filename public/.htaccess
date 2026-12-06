@@ -1,11 +1,36 @@
+# Green Air v3.0 — Rewrite para URLs limpas
 <IfModule mod_rewrite.c>
     RewriteEngine On
-
-    # Impedir acesso direto a pastas protegidas
-    RewriteRule ^(\.env|config|app|routes|storage|database|scripts) - [F,L]
-
-    # Se o arquivo ou diretório existe, servir diretamente (CSS, JS, imagens)
+    
+    # Se o arquivo ou diretório existe, servir diretamente
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteCond %{REQUEST_FILENAME} !-d
+
+    # Tudo mais vai para index.php
     RewriteRule ^(.*)$ index.php [QSA,L]
+</IfModule>
+
+# Garantir MIME types corretos para assets
+<IfModule mod_mime.c>
+    AddType text/css .css
+    AddType application/javascript .js
+    AddType image/svg+xml .svg
+    AddType image/webp .webp
+    AddType application/json .json
+</IfModule>
+
+# Bloquear acesso a arquivos sensíveis
+<FilesMatch "\.(env|md|sql|lock|log)$">
+    Require all denied
+</FilesMatch>
+
+# Cache para assets estáticos
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType text/css "access plus 1 month"
+    ExpiresByType application/javascript "access plus 1 month"
+    ExpiresByType image/jpeg "access plus 1 month"
+    ExpiresByType image/png "access plus 1 month"
+    ExpiresByType image/webp "access plus 1 month"
+    ExpiresByType image/svg+xml "access plus 1 month"
 </IfModule>

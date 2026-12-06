@@ -1,0 +1,23 @@
+{
+    "name": "ismapereira/green-air",
+    "description": "Plataforma open-source de georreferenciamento e catalogação de árvores urbanas",
+    "type": "project",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Ismael Pereira",
+            "email": "admin@greenair.com"
+        }
+    ],
+    "autoload": {
+        "psr-4": {
+            "GreenAir\\": "src/"
+        }
+    },
+    "require": {
+        "php": ">=8.0"
+    },
+    "config": {
+        "sort-packages": true
+    }
+}

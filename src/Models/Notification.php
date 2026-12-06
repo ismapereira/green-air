@@ -1,0 +1,91 @@
+<?php
+namespace GreenAir\Models;
+
+use PDO;
+
+/**
+ * Model de Notificações
+ * Gerencia notificações in-app para usuários
+ * 
+ * @package GreenAir\Models
+ */
+class Notification extends Model
+{
+    protected string $table = 'notifications';
+
+    /**
+     * Retorna notificações de um usuário com paginação
+     */
+    public function getUserNotifications(int $userId, int $limit = 30, int $offset = 0): array
+    {
+        $sql = "SELECT * FROM notifications 
+                WHERE user_id = :uid 
+                ORDER BY created_at DESC 
+                LIMIT :lim OFFSET :off";
+        $stmt = $this->db->prepare($sql);
+        $stmt->bindValue('uid', $userId, PDO::PARAM_INT);
+        $stmt->bindValue('lim', $limit, PDO::PARAM_INT);
+        $stmt->bindValue('off', $offset, PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->fetchAll();
+    }
+
+    /**
+     * Conta notificações não lidas
+     */
+    public function countUnread(int $userId): int
+    {
+        $result = $this->fetchOne(
+            "SELECT COUNT(*) AS total FROM notifications WHERE user_id = :uid AND is_read = 0",
+            ['uid' => $userId]
+        );
+        return (int) ($result['total'] ?? 0);
+    }
+
+    /**
+     * Marca uma notificação como lida (verificando ownership)
+     */
+    public function markAsRead(int $id, int $userId): bool
+    {
+        return $this->execute(
+            "UPDATE notifications SET is_read = 1 WHERE id = :id AND user_id = :uid",
+            ['id' => $id, 'uid' => $userId]
+        );
+    }
+
+    /**
+     * Marca todas as notificações do usuário como lidas
+     */
+    public function markAllRead(int $userId): bool
+    {
+        return $this->execute(
+            "UPDATE notifications SET is_read = 1 WHERE user_id = :uid AND is_read = 0",
+            ['uid' => $userId]
+        );
+    }
+
+    /**
+     * Cria uma nova notificação
+     * 
+     * @param int $userId Destinatário
+     * @param string $type Tipo (badge, suggestion, system, etc.)
+     * @param string $title Título curto
+     * @param string $message Mensagem completa
+     * @param string|null $link Link para ação
+     * @return bool Sucesso
+     */
+    public function create(int $userId, string $type, string $title, string $message, ?string $link = null): bool
+    {
+        return $this->execute(
+            "INSERT INTO notifications (user_id, type, title, message, link) 
+             VALUES (:uid, :type, :title, :message, :link)",
+            [
+                'uid'     => $userId,
+                'type'    => $type,
+                'title'   => $title,
+                'message' => $message,
+                'link'    => $link,
+            ]
+        );
+    }
+}

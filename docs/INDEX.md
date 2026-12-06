@@ -1,22 +1,10 @@
-# Documentação — Green Air v2.0
+# Índice da Documentação — Green Air v4.0
 
-Este diretório reúne a documentação técnica e operacional do projeto **Green Air**.
-
-## Guias
-
-- **[`INSTALLATION.md`](INSTALLATION.md)**: instalação local (XAMPP/Apache) e pré‑requisitos.
-- **[`CONFIGURATION.md`](CONFIGURATION.md)**: variáveis do `.env`, chaves e ajustes de ambiente.
-- **[`ARCHITECTURE.md`](ARCHITECTURE.md)**: visão da arquitetura (MVC), controllers, models, helpers e frontend.
-- **[`API.md`](API.md)**: endpoints internos — mapa, clima (expandido), notificações.
-- **[`DATABASE.md`](DATABASE.md)**: esquema do banco (v1.0 + migração v2.0), tabelas e relacionamentos.
-- **[`SECURITY.md`](SECURITY.md)**: CSRF, rate limiting, RBAC, sessão segura e recomendações.
-- **[`DEPLOYMENT.md`](DEPLOYMENT.md)**: checklist e passos para produção.
-- **[`TROUBLESHOOTING.md`](TROUBLESHOOTING.md)**: resolução de problemas comuns (404, rewrite, geolocalização, e-mail).
-- **[`CHANGELOG.md`](CHANGELOG.md)**: histórico completo de mudanças por versão.
-
-## Como navegar
-
-1. Comece pelo `INSTALLATION.md`, depois configure o `.env` em `CONFIGURATION.md`.
-2. Para entender o funcionamento interno (rotas/controllers/models/helpers), leia `ARCHITECTURE.md`.
-3. Para detalhes sobre segurança (CSRF, rate limiting, roles), veja `SECURITY.md`.
-4. Para alterações recentes, consulte o `CHANGELOG.md`.
+| Documento | Descrição |
+| :--- | :--- |
+| [README.md](../README.md) | Visão geral, funcionalidades, stack e API pública |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Arquitetura híbrida PHP 8.2 MVC + API + Ilhas React 19 / TypeScript |
+| [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) | Estética "Herbário Contemporâneo", tipografia, cores e semântica |
+| [INSTALLATION.md](INSTALLATION.md) | Pré-requisitos, configuração XAMPP, build Vite e desenvolvimento |
+| [DATABASE.md](DATABASE.md) | Schema MySQL `green_air`, relacionamentos e índices |
+| [CHANGELOG.md](CHANGELOG.md) | Histórico completo de versões e reconstruções |

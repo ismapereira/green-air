@@ -1,0 +1,312 @@
+<?php
+namespace GreenAir\Controllers;
+
+use GreenAir\Core\Request;
+use GreenAir\Core\Validator;
+use GreenAir\Models\Tree;
+use GreenAir\Models\TreeSpecies;
+use GreenAir\Models\TreeStatus;
+use GreenAir\Models\User;
+use GreenAir\Services\UploadService;
+use GreenAir\Services\BadgeService;
+use GreenAir\Services\AuthService;
+use Database;
+
+/**
+ * TreeCrudController — Cadastro, edição e exclusão segura de árvores (usuário autenticado)
+ *
+ * @package GreenAir\Controllers
+ */
+class TreeCrudController extends Controller
+{
+    /**
+     * Formulário de cadastro de árvore (Ilha React TreeFormIsland)
+     */
+    public function create(Request $request): void
+    {
+        $this->view('tree.create', [
+            'pageTitle' => 'Catalogar Árvore — Green Air',
+            'species'   => (new TreeSpecies())->allSorted(),
+            'statuses'  => (new TreeStatus())->allSorted(),
+        ]);
+    }
+
+    /**
+     * Processa o cadastro da árvore com validação completa e transação
+     */
+    public function store(Request $request): void
+    {
+        $this->validateCsrf();
+        $user = $this->auth();
+        $uploadService = new UploadService();
+
+        $data = $this->extractFormData($request);
+        $errors = $this->validateTreeData($data);
+
+        // Validar foto obrigatória
+        $photoFile = $request->file('photo');
+        if (!$photoFile || $photoFile['error'] !== UPLOAD_ERR_OK) {
+            $errors['photo'] = 'Envie uma fotografia nítida da árvore.';
+        }
+
+        if (!empty($errors)) {
+            $this->view('tree.create', [
+                'pageTitle' => 'Catalogar Árvore — Green Air',
+                'species'   => (new TreeSpecies())->allSorted(),
+                'statuses'  => (new TreeStatus())->allSorted(),
+                'errors'    => $errors,
+                'error'     => 'Revise os campos destacados antes de continuar.',
+                'old'       => $data,
+            ]);
+            return;
+        }
+
+        // Upload seguro com verificação real de MIME
+        $uploadResult = $uploadService->uploadImage($photoFile, UPLOAD_TREES, 'tree');
+        if (!$uploadResult['success']) {
+            $this->view('tree.create', [
+                'pageTitle' => 'Catalogar Árvore — Green Air',
+                'species'   => (new TreeSpecies())->allSorted(),
+                'statuses'  => (new TreeStatus())->allSorted(),
+                'errors'    => ['photo' => $uploadResult['message']],
+                'error'     => $uploadResult['message'],
+                'old'       => $data,
+            ]);
+            return;
+        }
+
+        // Persistir dentro de transação segura
+        $treeId = Database::transaction(function (\PDO $db) use ($user, $data, $uploadResult): int {
+            $stmt = $db->prepare(
+                "INSERT INTO trees (user_id, species_id, status_id, latitude, longitude, address, size, age_approx, observations, photo)
+                 VALUES (:user_id, :species_id, :status_id, :latitude, :longitude, :address, :size, :age_approx, :observations, :photo)"
+            );
+            $stmt->execute([
+                'user_id'      => $user['id'],
+                'species_id'   => $data['species_id'],
+                'status_id'    => $data['status_id'],
+                'latitude'     => $data['latitude'],
+                'longitude'    => $data['longitude'],
+                'address'      => $data['address'] ?: null,
+                'size'         => $data['size'] ?: null,
+                'age_approx'   => $data['age_approx'] !== '' && $data['age_approx'] !== null ? (int) $data['age_approx'] : null,
+                'observations' => $data['observations'] ?: null,
+                'photo'        => $uploadResult['filename'],
+            ]);
+
+            $newId = (int) $db->lastInsertId();
+
+            // Pontuação e log de contribuição
+            (new User())->addPoints((int) $user['id'], POINTS_NEW_TREE);
+
+            $db->prepare(
+                "INSERT INTO contributions_log (user_id, tree_id, action, points_awarded)
+                 VALUES (:user_id, :tree_id, 'new_tree', :points)"
+            )->execute([
+                'user_id' => $user['id'],
+                'tree_id' => $newId,
+                'points'  => POINTS_NEW_TREE,
+            ]);
+
+            return $newId;
+        });
+
+        // Verificar conquistas e atualizar sessão
+        $newBadges = (new BadgeService())->checkAndAward((int) $user['id']);
+        (new AuthService())->refreshSession((int) $user['id']);
+
+        $msg = 'Árvore catalogada com sucesso! +' . POINTS_NEW_TREE . ' pontos.';
+        if (!empty($newBadges)) {
+            $badgeNames = array_map(fn($b) => $b['name'], $newBadges);
+            $msg .= ' Nova conquista desbloqueada: ' . implode(', ', $badgeNames) . '.';
+        }
+        $_SESSION['flash_success'] = $msg;
+
+        $this->redirect('arvore/' . $treeId);
+    }
+
+    /**
+     * Formulário de edição (dono ou administrador)
+     */
+    public function edit(Request $request, string $id): void
+    {
+        $user = $this->auth();
+        $tree = (new Tree())->findWithDetails((int) $id);
+
+        if (!$tree || !$this->canManageTree($tree, $user)) {
+            $_SESSION['flash_error'] = 'Você não tem permissão para editar esta árvore.';
+            $this->redirect('painel');
+            return;
+        }
+
+        $tree['photo_url'] = url('uploads/trees/' . $tree['photo']);
+
+        $this->view('tree.edit', [
+            'pageTitle' => 'Editar ' . $tree['species_name'] . ' — Green Air',
+            'tree'      => $tree,
+            'species'   => (new TreeSpecies())->allSorted(),
+            'statuses'  => (new TreeStatus())->allSorted(),
+        ]);
+    }
+
+    /**
+     * Processa a atualização de uma árvore existente
+     */
+    public function update(Request $request, string $id): void
+    {
+        $this->validateCsrf();
+        $user = $this->auth();
+        $treeModel = new Tree();
+        $tree = $treeModel->findById((int) $id);
+
+        if (!$tree || !$this->canManageTree($tree, $user)) {
+            $_SESSION['flash_error'] = 'Você não tem permissão para editar esta árvore.';
+            $this->redirect('painel');
+            return;
+        }
+
+        $data = $this->extractFormData($request);
+        $errors = $this->validateTreeData($data);
+
+        if (!empty($errors)) {
+            $fullTree = $treeModel->findWithDetails((int) $id);
+            $fullTree['photo_url'] = url('uploads/trees/' . $fullTree['photo']);
+            $this->view('tree.edit', [
+                'pageTitle' => 'Editar Árvore — Green Air',
+                'tree'      => array_merge($fullTree, $data),
+                'species'   => (new TreeSpecies())->allSorted(),
+                'statuses'  => (new TreeStatus())->allSorted(),
+                'errors'    => $errors,
+                'error'     => 'Revise os campos destacados antes de salvar.',
+            ]);
+            return;
+        }
+
+        // Upload opcional de nova fotografia
+        $uploadService = new UploadService();
+        $photoFile = $request->file('photo');
+        $photoName = $tree['photo'];
+
+        if ($photoFile && $photoFile['error'] === UPLOAD_ERR_OK) {
+            $uploadResult = $uploadService->uploadImage($photoFile, UPLOAD_TREES, 'tree');
+            if (!$uploadResult['success']) {
+                $fullTree = $treeModel->findWithDetails((int) $id);
+                $fullTree['photo_url'] = url('uploads/trees/' . $fullTree['photo']);
+                $this->view('tree.edit', [
+                    'pageTitle' => 'Editar Árvore — Green Air',
+                    'tree'      => array_merge($fullTree, $data),
+                    'species'   => (new TreeSpecies())->allSorted(),
+                    'statuses'  => (new TreeStatus())->allSorted(),
+                    'errors'    => ['photo' => $uploadResult['message']],
+                    'error'     => $uploadResult['message'],
+                ]);
+                return;
+            }
+            $uploadService->delete($tree['photo'], UPLOAD_TREES);
+            $photoName = $uploadResult['filename'];
+        }
+
+        $db = Database::getConnection();
+        $stmt = $db->prepare(
+            "UPDATE trees SET species_id = :species_id, status_id = :status_id,
+             latitude = :latitude, longitude = :longitude, address = :address,
+             size = :size, age_approx = :age_approx, observations = :observations,
+             photo = :photo WHERE id = :id"
+        );
+        $stmt->execute([
+            'species_id'   => $data['species_id'],
+            'status_id'    => $data['status_id'],
+            'latitude'     => $data['latitude'],
+            'longitude'    => $data['longitude'],
+            'address'      => $data['address'] ?: null,
+            'size'         => $data['size'] ?: null,
+            'age_approx'   => $data['age_approx'] !== '' && $data['age_approx'] !== null ? (int) $data['age_approx'] : null,
+            'observations' => $data['observations'] ?: null,
+            'photo'        => $photoName,
+            'id'           => (int) $id,
+        ]);
+
+        // Registrar log de edição
+        $db->prepare(
+            "INSERT INTO contributions_log (user_id, tree_id, action, points_awarded)
+             VALUES (:user_id, :tree_id, 'edit_tree', 0)"
+        )->execute([
+            'user_id' => $user['id'],
+            'tree_id' => (int) $id,
+        ]);
+
+        $_SESSION['flash_success'] = 'Ficha da árvore atualizada com sucesso!';
+        $this->redirect('arvore/' . (int) $id);
+    }
+
+    /**
+     * Exclui uma árvore (dono ou administrador) e limpa foto em disco
+     */
+    public function destroy(Request $request, string $id): void
+    {
+        $this->validateCsrf();
+        $user = $this->auth();
+        $treeModel = new Tree();
+        $tree = $treeModel->findById((int) $id);
+
+        if (!$tree || !$this->canManageTree($tree, $user)) {
+            $_SESSION['flash_error'] = 'Você não tem permissão para remover esta árvore.';
+            $this->redirect('painel');
+            return;
+        }
+
+        $photo = $treeModel->deleteWithRelations((int) $id);
+        if ($photo) {
+            (new UploadService())->delete($photo, UPLOAD_TREES);
+        }
+
+        $_SESSION['flash_success'] = 'Registro da árvore removido permanentemente.';
+        $this->redirect('painel');
+    }
+
+    /**
+     * Verifica se o usuário é o autor da árvore ou administrador
+     */
+    private function canManageTree(array $tree, ?array $user): bool
+    {
+        if (!$user) {
+            return false;
+        }
+        return ((int) $tree['user_id'] === (int) $user['id']) || (($user['role'] ?? '') === 'admin');
+    }
+
+    /**
+     * Extrai e normaliza os campos do formulário
+     */
+    private function extractFormData(Request $request): array
+    {
+        return [
+            'species_id'   => (int) $request->input('species_id', 0),
+            'status_id'    => (int) $request->input('status_id', 0),
+            'latitude'     => trim((string) $request->input('latitude', '')),
+            'longitude'    => trim((string) $request->input('longitude', '')),
+            'address'      => trim((string) $request->input('address', '')),
+            'size'         => trim((string) $request->input('size', '')),
+            'age_approx'   => trim((string) ($request->input('age_approx') ?? '')),
+            'observations' => trim((string) $request->input('observations', '')),
+        ];
+    }
+
+    /**
+     * Validações robustas dos dados da árvore (inclui limites geográficos e integridade FK)
+     */
+    private function validateTreeData(array $data): array
+    {
+        $validator = (new Validator())
+            ->existsInTable('species_id', $data['species_id'], 'tree_species', 'Selecione uma espécie válida.')
+            ->existsInTable('status_id', $data['status_id'], 'tree_status', 'Selecione um status de conservação válido.')
+            ->latitude('latitude', $data['latitude'], 'Marque uma localização válida no mapa.')
+            ->longitude('longitude', $data['longitude'], 'Marque uma localização válida no mapa.')
+            ->in('size', $data['size'], ['Pequeno', 'Médio', 'Grande'], 'Porte informado inválido.')
+            ->optionalIntRange('age_approx', $data['age_approx'], 0, 1000, 'Informe uma idade aproximada entre 0 e 1000 anos.')
+            ->maxLength('address', $data['address'], 255, 'Endereço deve ter no máximo 255 caracteres.')
+            ->maxLength('observations', $data['observations'], 2000, 'Observações devem ter no máximo 2000 caracteres.');
+
+        return $validator->errors();
+    }
+}

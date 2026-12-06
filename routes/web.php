@@ -1,91 +1,119 @@
 <?php
 /**
- * Rotas da aplicação - Green Air v2.0
+ * Mapa de Rotas Web e API JSON — Green Air v4.0
+ * Rotas de mutação (POST/PUT/PATCH/DELETE) recebem CsrfMiddleware automaticamente pelo Router
+ *
+ * @var \GreenAir\Core\Router $router
  */
 
-return [
-    // Públicas
-    'GET /'                    => ['HomeController', 'index'],
-    'GET /termos'              => ['HomeController', 'terms'],
-    'GET /privacidade'         => ['HomeController', 'privacy'],
-    'GET /estatisticas'        => ['HomeController', 'publicDashboard'],
-    'GET /login'               => ['AuthController', 'loginForm'],
-    'POST /login'              => ['AuthController', 'login'],
-    'GET /logout'              => ['AuthController', 'logout'],
-    'POST /logout'             => ['AuthController', 'logout'],
-    'GET /registro'            => ['AuthController', 'registerForm'],
-    'POST /registro'           => ['AuthController', 'register'],
-    'GET /esqueci-senha'       => ['AuthController', 'forgotForm'],
-    'POST /esqueci-senha'      => ['AuthController', 'forgot'],
-    'GET /redefinir-senha'     => ['AuthController', 'resetForm'],
-    'POST /redefinir-senha'    => ['AuthController', 'resetPassword'],
+use GreenAir\Controllers\HomeController;
+use GreenAir\Controllers\PublicController;
+use GreenAir\Controllers\MapController;
+use GreenAir\Controllers\TreeController;
+use GreenAir\Controllers\AuthController;
+use GreenAir\Controllers\DashboardController;
+use GreenAir\Controllers\TreeCrudController;
+use GreenAir\Controllers\NotificationController;
+use GreenAir\Controllers\CommunityController;
+use GreenAir\Controllers\Admin\AdminDashboardController;
+use GreenAir\Controllers\Admin\AdminUsersController;
+use GreenAir\Controllers\Admin\AdminSuggestionsController;
+use GreenAir\Controllers\Admin\AdminTreesController;
+use GreenAir\Controllers\Admin\AdminSpeciesController;
+use GreenAir\Controllers\Admin\AdminStatusController;
 
-    // Mapa público
-    'GET /mapa'                => ['MapController', 'index'],
-    'GET /api/mapa/arvores'    => ['MapController', 'apiTrees'],
+// ============================================================
+// Rotas Públicas — Editorial, Mapa, Catálogo, Dados Abertos
+// ============================================================
+$router->get('/', [HomeController::class, 'index']);
+$router->get('/termos', [HomeController::class, 'terms']);
+$router->get('/privacidade', [HomeController::class, 'privacy']);
 
-    // Visualização pública de árvore
-    'GET /arvore/{id}'         => ['TreeController', 'show'],
+$router->get('/mapa', [MapController::class, 'index']);
+$router->get('/arvores', [TreeController::class, 'catalog']);
+$router->get('/arvore/{id}', [TreeController::class, 'show']);
+$router->get('/estatisticas', [PublicController::class, 'dashboard']);
+$router->get('/ranking', [DashboardController::class, 'ranking']);
 
-    // Área logada (usuário)
-    'GET /painel'              => ['DashboardController', 'index'],
-    'GET /minhas-arvores'      => ['TreeController', 'myTrees'],
-    'GET /cadastrar-arvore'    => ['TreeController', 'create'],
-    'POST /cadastrar-arvore'   => ['TreeController', 'store'],
-    'GET /arvore/editar/{id}'  => ['TreeController', 'edit'],
-    'POST /arvore/atualizar/{id}' => ['TreeController', 'update'],
-    'POST /arvore/excluir/{id}'   => ['TreeController', 'delete'],
-    'POST /arvore/sugerir/{id}'   => ['TreeController', 'suggest'],
-    'GET /perfil'              => ['UserController', 'profile'],
-    'POST /perfil'             => ['UserController', 'updateProfile'],
-    'GET /ranking'             => ['RankingController', 'index'],
+// API Pública de Dados Abertos (JSON, CSV, GeoJSON)
+$router->get('/api/mapa/arvores', [MapController::class, 'apiTrees']);
+$router->get('/api/arvores/export', [MapController::class, 'export']);
+$router->get('/api/estatisticas', [PublicController::class, 'apiStats']);
 
-    // API
-    'GET /api/clima'           => ['DashboardController', 'apiClima'],
-    'GET /api/notificacoes'    => ['DashboardController', 'apiNotifications'],
-    'POST /api/notificacoes/ler/{id}' => ['DashboardController', 'markNotificationRead'],
+// ============================================================
+// Autenticação
+// ============================================================
+$router->get('/login', [AuthController::class, 'loginForm']);
+$router->post('/login', [AuthController::class, 'login']);
+$router->get('/registro', [AuthController::class, 'registerForm']);
+$router->post('/registro', [AuthController::class, 'register']);
+$router->get('/logout', [AuthController::class, 'logout']);
+$router->post('/logout', [AuthController::class, 'logout']);
 
-    // Sugestões colaborativas (Usuário)
-    'GET /sugestoes'           => ['SuggestionController', 'index'],
-    'GET /sugestoes/nova'      => ['SuggestionController', 'create'],
-    'POST /sugestoes/nova'     => ['SuggestionController', 'store'],
+// ============================================================
+// Rotas Autenticadas (AuthMiddleware)
+// ============================================================
+$router->group(['middleware' => ['auth']], function ($router) {
+    // Painel e Perfil
+    $router->get('/painel', [DashboardController::class, 'index']);
+    $router->get('/perfil', [DashboardController::class, 'profileForm']);
+    $router->post('/perfil', [DashboardController::class, 'updateProfile']);
 
-    // Admin
-    'GET /admin'               => ['AdminDashboardController', 'index'],
-    'GET /admin/usuarios'      => ['AdminUserController', 'index'],
-    'GET /admin/usuarios/novo' => ['AdminUserController', 'create'],
-    'POST /admin/usuarios'     => ['AdminUserController', 'store'],
-    'GET /admin/usuarios/editar/{id}' => ['AdminUserController', 'edit'],
-    'POST /admin/usuarios/editar/{id}' => ['AdminUserController', 'update'],
-    'POST /admin/usuarios/excluir/{id}' => ['AdminUserController', 'delete'],
+    // Estúdio de Árvores (CRUD)
+    $router->get('/cadastrar-arvore', [TreeCrudController::class, 'create']);
+    $router->post('/cadastrar-arvore', [TreeCrudController::class, 'store']);
+    $router->get('/editar-arvore/{id}', [TreeCrudController::class, 'edit']);
+    $router->post('/editar-arvore/{id}', [TreeCrudController::class, 'update']);
+    $router->post('/excluir-arvore/{id}', [TreeCrudController::class, 'destroy']);
 
-    'GET /admin/arvores'       => ['AdminTreeController', 'index'],
-    'GET /admin/arvores/editar/{id}' => ['AdminTreeController', 'edit'],
-    'POST /admin/arvores/editar/{id}' => ['AdminTreeController', 'update'],
-    'POST /admin/arvores/excluir/{id}' => ['AdminTreeController', 'delete'],
+    // Sugestão colaborativa de atualização em árvore existente (API AJAX)
+    $router->post('/api/arvore/{id}/sugestao', [TreeController::class, 'storeSuggestion']);
 
-    'GET /admin/especies'      => ['AdminSpeciesController', 'index'],
-    'POST /admin/especies'     => ['AdminSpeciesController', 'store'],
-    'POST /admin/especies/editar/{id}' => ['AdminSpeciesController', 'update'],
-    'POST /admin/especies/excluir/{id}' => ['AdminSpeciesController', 'delete'],
+    // Gamificação & Conquistas
+    $router->get('/badges', [DashboardController::class, 'badges']);
 
-    'GET /admin/status'        => ['AdminTreeStatusController', 'index'],
-    'POST /admin/status'       => ['AdminTreeStatusController', 'store'],
-    'POST /admin/status/editar/{id}' => ['AdminTreeStatusController', 'update'],
-    'POST /admin/status/excluir/{id}' => ['AdminTreeStatusController', 'delete'],
+    // Notificações (Web + API AJAX)
+    $router->get('/notificacoes', [NotificationController::class, 'index']);
+    $router->get('/api/notificacoes', [NotificationController::class, 'apiList']);
+    $router->post('/api/notificacoes/ler/{id}', [NotificationController::class, 'markRead']);
+    $router->post('/api/notificacoes/ler-todas', [NotificationController::class, 'markAllRead']);
+    $router->post('/notificacoes/ler/{id}', [NotificationController::class, 'markRead']);
+    $router->post('/notificacoes/ler-todas', [NotificationController::class, 'markAllRead']);
 
-    'GET /admin/contribuicoes' => ['AdminContributionController', 'index'],
+    // Comunidade e Sugestões
+    $router->get('/comunidade/sugestoes', [CommunityController::class, 'suggestions']);
+    $router->get('/comunidade/sugestao', [CommunityController::class, 'createSuggestion']);
+    $router->post('/comunidade/sugestao', [CommunityController::class, 'storeSuggestion']);
+});
 
-    'GET /admin/sugestoes'     => ['AdminSuggestionController', 'index'],
-    'POST /admin/sugestoes/aprovar/{id}' => ['AdminSuggestionController', 'approve'],
-    'POST /admin/sugestoes/rejeitar/{id}' => ['AdminSuggestionController', 'reject'],
+// ============================================================
+// Painel Administrativo Unificado (Auth + AdminMiddleware)
+// ============================================================
+$router->group(['prefix' => '/admin', 'middleware' => ['auth', 'admin']], function ($router) {
+    $router->get('', [AdminDashboardController::class, 'index']);
 
-    // Sugestões colaborativas da comunidade (Admin)
-    'GET /admin/comunidade'    => ['AdminCommunitySuggestionController', 'index'],
-    'GET /admin/comunidade/{id}' => ['AdminCommunitySuggestionController', 'show'],
-    'POST /admin/comunidade/responder/{id}' => ['AdminCommunitySuggestionController', 'respond'],
-    'POST /admin/comunidade/excluir/{id}' => ['AdminCommunitySuggestionController', 'delete'],
+    // Usuários
+    $router->get('/usuarios', [AdminUsersController::class, 'index']);
+    $router->post('/usuarios/{id}/role', [AdminUsersController::class, 'updateRole']);
 
-    'GET /admin/configuracoes' => ['AdminSettingsController', 'index'],
-    'POST /admin/configuracoes' => ['AdminSettingsController', 'save'],
-];
+    // Moderação de Sugestões (Comunidade + Atualizações de Árvores)
+    $router->get('/sugestoes', [AdminSuggestionsController::class, 'index']);
+    $router->post('/sugestoes/{id}/status', [AdminSuggestionsController::class, 'updateStatus']);
+    $router->post('/atualizacoes/{id}/revisar', [AdminSuggestionsController::class, 'reviewTreeUpdate']);
+
+    // Árvores
+    $router->get('/arvores', [AdminTreesController::class, 'index']);
+    $router->post('/arvores/{id}/excluir', [AdminTreesController::class, 'delete']);
+
+    // Espécies Botânicas
+    $router->get('/especies', [AdminSpeciesController::class, 'index']);
+    $router->post('/especies', [AdminSpeciesController::class, 'store']);
+    $router->post('/especies/{id}/editar', [AdminSpeciesController::class, 'update']);
+    $router->post('/especies/{id}/excluir', [AdminSpeciesController::class, 'delete']);
+
+    // Status de Conservação
+    $router->get('/status', [AdminStatusController::class, 'index']);
+    $router->post('/status', [AdminStatusController::class, 'store']);
+    $router->post('/status/{id}/editar', [AdminStatusController::class, 'update']);
+    $router->post('/status/{id}/excluir', [AdminStatusController::class, 'delete']);
+});

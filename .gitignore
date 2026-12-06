@@ -1,13 +1,31 @@
-# Ambiente e chaves (nunca versionar)
+# Ambiente e segredos
 .env
 
-# Uploads (opcional - descomente se não quiser versionar fotos)
-# /uploads/trees/*
-# /uploads/users/*
+# Dependências
+/vendor/
+/node_modules/
 
-# IDE / OS
-.idea/
-.vscode/
-*.swp
+# Assets compilados (gerados pelo Vite)
+/public/assets/
+
+# Cache e logs
+/storage/cache/*
+/storage/logs/*
+!storage/cache/.gitkeep
+!storage/logs/.gitkeep
+
+# Uploads de usuários
+/uploads/trees/*
+/uploads/users/*
+!uploads/trees/.gitkeep
+!uploads/users/.gitkeep
+
+# Sistema operacional
 .DS_Store
 Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
