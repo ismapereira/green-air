@@ -8,6 +8,7 @@ use GreenAir\Models\TreeSpecies;
 use GreenAir\Models\TreeStatus;
 use GreenAir\Models\TreeSuggestion;
 use GreenAir\Services\BadgeService;
+use GreenAir\Services\RateLimitService;
 
 /**
  * TreeController — Catálogo Público (/arvores), Ficha Botânica (/arvore/{id})
@@ -94,6 +95,18 @@ class TreeController extends Controller
             $this->json(['success' => false, 'message' => 'Faça login para enviar uma sugestão.'], 401);
         }
 
+        // Proteção anti-spam: máximo de 10 sugestões por usuário por hora
+        $limiter = new RateLimitService();
+        $userKey = 'user_' . (int) $user['id'];
+        if ($limiter->tooManyAttempts('tree_suggestion', $userKey, 10, 3600)) {
+            $retryAfter = $limiter->availableIn('tree_suggestion', $userKey, 3600);
+            header('Retry-After: ' . $retryAfter);
+            $this->json([
+                'success' => false,
+                'message' => 'Você atingiu o limite horário de sugestões. Aguarde alguns minutos.',
+            ], 429);
+        }
+
         $treeId = (int) $id;
         $suggestionText = trim((string) $request->input('suggestion', ''));
 
@@ -118,6 +131,8 @@ class TreeController extends Controller
         if (!$createdId) {
             $this->json(['success' => false, 'message' => 'Não foi possível salvar sua sugestão.'], 500);
         }
+
+        $limiter->hit('tree_suggestion', $userKey, 3600);
 
         // Verifica conquista de sugestões de atualização (ex: Olho Vivo)
         $newBadges = (new BadgeService())->checkAndAward((int) $user['id']);

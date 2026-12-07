@@ -1,4 +1,4 @@
-# Arquitetura — Green Air v4.0
+# Arquitetura — Green Air v4.2
 
 ## Visão Geral (Arquitetura Híbrida PHP 8.2 + Ilhas React 19 / TypeScript)
 
@@ -20,7 +20,7 @@ GreenAir\Core\App
    ├── Middleware Pipeline (CsrfMiddleware → AuthMiddleware → AdminMiddleware)
    └── Controller (Web MVC ou API JSON)
           ├── Models (PDO Prepared Statements + allowlist de identificadores + PasswordReset SHA-256)
-          ├── Services (AuthService, StatsService + CacheService, BadgeService, ExportService, MailService, UploadService)
+          ├── Services (AuthService, RateLimitService, StatsService + CacheService, BadgeService, ExportService, MailService, UploadService)
           └── Views PHP (layout/base.php ou layout/admin.php)
                  ├── Vite::headTags() / Vite::scriptTags() via manifest.json
                  └── island('nome', $props) → Hidratação React 19 + TypeScript
@@ -67,3 +67,4 @@ GreenAir\Core\App
 3. **XSS:** Helper `e()` obrigatório em saídas HTML e serialização `island()` com flags `JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT`.
 4. **CSV Injection:** `ExportService::safeCsvCell()` neutraliza células iniciadas por `=`, `+`, `-`, `@`.
 5. **Upload Seguro:** `UploadService` valida MIME real via `finfo`, tamanho máximo (5 MB) e gera nomes únicos; exclusões removem também o arquivo físico em disco.
+6. **Rate Limiting em Janela Deslizante:** `RateLimitService` persiste contadores com chaves hasheadas em SHA-256 em `storage/cache/ratelimit/` (isolado da invalidação de cache `stats_*`), protegendo `/esqueci-senha` (5/15min por IP e 3/15min por e-mail), `/registro` (5/h por IP) e `/api/arvore/{id}/sugestao` (10/h por usuário, com resposta HTTP `429` + header `Retry-After`), complementar ao controle de login em `AuthService`.

@@ -5,6 +5,10 @@
 /vendor/
 /node_modules/
 
+# Relatórios e artefatos Playwright E2E
+/playwright-report/
+/test-results/
+
 # Assets compilados (gerados pelo Vite)
 /public/assets/
 

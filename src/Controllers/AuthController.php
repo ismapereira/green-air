@@ -6,6 +6,7 @@ use GreenAir\Models\PasswordReset;
 use GreenAir\Models\User;
 use GreenAir\Services\AuthService;
 use GreenAir\Services\MailService;
+use GreenAir\Services\RateLimitService;
 use Database;
 
 /**
@@ -93,6 +94,22 @@ class AuthController extends Controller
     {
         $this->validateCsrf();
 
+        // Proteção anti-spam: no máximo 5 cadastros por IP em 60 minutos
+        $limiter = new RateLimitService();
+        $ip = $request->ip();
+        if ($limiter->tooManyAttempts('register_ip', $ip, 5, 3600)) {
+            $minutes = (int) ceil($limiter->availableIn('register_ip', $ip, 3600) / 60);
+            $this->view('auth.register', [
+                'pageTitle' => 'Criar Conta — Green Air',
+                'error'     => "Muitas tentativas de cadastro a partir deste endereço. Aguarde {$minutes} minuto(s).",
+                'old'       => [
+                    'name'  => trim((string) $request->input('name', '')),
+                    'email' => trim((string) $request->input('email', '')),
+                ],
+            ]);
+            return;
+        }
+
         $data = [
             'name'             => trim((string) $request->input('name', '')),
             'email'            => trim((string) $request->input('email', '')),
@@ -111,6 +128,7 @@ class AuthController extends Controller
             return;
         }
 
+        $limiter->hit('register_ip', $ip, 3600);
         $_SESSION['flash_success'] = 'Conta criada com sucesso! Bem-vindo ao Green Air.';
         $this->redirect('painel');
     }
@@ -146,6 +164,7 @@ class AuthController extends Controller
     {
         $this->validateCsrf();
         $email = mb_strtolower(trim((string) $request->input('email', '')));
+        $ip = $request->ip();
 
         if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $this->view('auth.forgot', [
@@ -155,6 +174,31 @@ class AuthController extends Controller
             ]);
             return;
         }
+
+        // Rate limiting por IP (5/15min) e por e-mail (3/15min) contra abuso de SMTP
+        $limiter = new RateLimitService();
+        $windowSec = 900; // 15 minutos
+
+        if (
+            $limiter->tooManyAttempts('forgot_ip', $ip, 5, $windowSec) ||
+            $limiter->tooManyAttempts('forgot_email', $email, 3, $windowSec)
+        ) {
+            $waitSec = max(
+                $limiter->availableIn('forgot_ip', $ip, $windowSec),
+                $limiter->availableIn('forgot_email', $email, $windowSec)
+            );
+            $waitMin = max(1, (int) ceil($waitSec / 60));
+
+            $this->view('auth.forgot', [
+                'pageTitle' => 'Recuperar Senha — Green Air',
+                'error'     => "Muitas solicitações de recuperação. Aguarde {$waitMin} minuto(s) e tente novamente.",
+                'old'       => ['email' => $email],
+            ]);
+            return;
+        }
+
+        $limiter->hit('forgot_ip', $ip, $windowSec);
+        $limiter->hit('forgot_email', $email, $windowSec);
 
         $user = (new User())->findByEmail($email);
         if ($user) {

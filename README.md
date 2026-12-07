@@ -1,4 +1,4 @@
-# Green Air v4.1 — Atlas Colaborativo de Árvores Urbanas
+# Green Air v4.2 — Atlas Colaborativo de Árvores Urbanas
 
 <div align="center">
 
@@ -24,7 +24,7 @@ Green Air conecta cidadãos, pesquisadores e gestores públicos para mapear, ide
 - **Estatísticas & Dados Abertos (`/estatisticas`):** gráficos Chart.js interativos, estimativas de sequestro de CO₂, cobertura de sombra e taxa de saúde arbórea, com download direto em **CSV (UTF-8)** e **GeoJSON (RFC 7946)**.
 
 ### Conta, Gamificação & Comunidade
-- **Autenticação Segura & Recuperação de Senha:** login com rate limiting, proteção CSRF automática, prevenção contra session fixation e fluxo completo `/esqueci-senha` + `/redefinir-senha/{token}` via SMTP (tokens SHA-256 com expiração de 60 min e preview em log no modo desenvolvimento).
+- **Autenticação Segura, Rate Limiting & Recuperação de Senha:** login com bloqueio contra força bruta, rate limiting em janela deslizante (`RateLimitService`) protegendo `/esqueci-senha`, `/registro` e sugestões de árvores (HTTP 429 + `Retry-After`), proteção CSRF automática, prevenção contra session fixation e fluxo `/esqueci-senha` + `/redefinir-senha/{token}` via SMTP (tokens SHA-256 de uso único com expiração de 60 min e preview em log no modo desenvolvimento).
 - **Estúdio de Cadastro/Edição (`/cadastrar-arvore`):** captura de GPS, mapa com pino arrastável, geocodificação reversa automática de endereço, dropzone de foto com preview e compressão client-side, busca de espécies com atalho *"Não sei a espécie"*.
 - **Painel do Contribuidor (`/painel`), Perfil (`/perfil`), Conquistas (`/badges`) e Ranking (`/ranking`):** progresso de nível, barra de progresso real por critério de conquista e gestão das próprias árvores (incluindo exclusão segura com modal de confirmação).
 - **Notificações Interativas (`/notificacoes` + Sino na Navbar):** leitura individual e em massa via AJAX sem recarregar a página.
@@ -73,6 +73,8 @@ Acesse via XAMPP em `http://localhost/Desenvolvimentos/green-air/`.
 npm run typecheck   # Verifica tipagem TypeScript estrita (tsc --noEmit)
 npm test            # Executa typecheck TypeScript + suíte de testes PHP (tests/run.php)
 composer test       # Executa apenas a suíte de testes unitários e de segurança PHP
+npm run test:e2e    # Executa testes End-to-End Playwright (Desktop + Mobile)
+npm run test:e2e:ui # Abre o runner visual interativo do Playwright
 npm run build       # Gera build de produção otimizado em public/assets/build/
 npm run dev         # Servidor HMR Vite (opcional com VITE_DEV_SERVER=true no .env)
 ```
@@ -95,6 +97,7 @@ Consulte o índice completo em [docs/INDEX.md](docs/INDEX.md):
 - [Design System "Herbário Contemporâneo"](docs/DESIGN_SYSTEM.md)
 - [Guia de Instalação](docs/INSTALLATION.md)
 - [Modelo de Banco de Dados](docs/DATABASE.md)
+- [Guia de Testes (PHP, TypeScript e Playwright E2E)](docs/TESTING.md)
 - [Histórico de Versões](docs/CHANGELOG.md)
 
 ---

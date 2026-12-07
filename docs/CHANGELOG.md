@@ -4,6 +4,22 @@ Todas as mudanças notáveis do projeto são documentadas neste arquivo.
 
 O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [4.2.0] — 2026-12-06
+
+### Rate Limiting Anti-Abuso, Testes E2E Playwright e Documentação de Testes
+
+#### Adicionado
+- **Rate Limiting Reutilizável (`src/Services/RateLimitService.php`):** limitador de taxa em janela deslizante armazenado em `storage/cache/ratelimit/` com chaves hasheadas em SHA-256 (sem expor IPs ou e-mails em nomes de arquivo) e totalmente isolado da invalidação de cache `stats_*`.
+- **Proteção em Endpoints Sensíveis:**
+  - `/esqueci-senha` (`AuthController::sendResetLink`): limite de 5 solicitações/15min por IP e 3/15min por e-mail contra abuso de envio SMTP.
+  - `/registro` (`AuthController::register`): limite de 5 cadastros/hora por IP contra criação automatizada de contas.
+  - `/api/arvore/{id}/sugestao` (`TreeController::storeSuggestion`): limite de 10 sugestões/hora por usuário autenticado, retornando HTTP `429` JSON com header `Retry-After`.
+- **Testes Unitários de Rate Limiting (`tests/Unit/RateLimitServiceTest.php`):** cobertura de janela, contagem restante, tempo de espera, isolamento de buckets e independência do `CacheService`.
+- **Suíte E2E Playwright (`playwright.config.ts`, `e2e/green-air.spec.ts`):** 6 cenários executados em Desktop e Mobile (`chromium-desktop` e `chromium-mobile`), incluindo verificação de hidratação das ilhas React, alternância de camadas no mapa com teste de regressão contra requisições `cartocdn.com`, filtros do catálogo, exportações GeoJSON/CSV, CSRF no login/recuperação de senha e página 404.
+- **Documentação de Testes (`docs/TESTING.md`):** guia completo cobrindo testes unitários PHP, typecheck TypeScript e execução da suíte E2E Playwright.
+
+---
+
 ## [4.1.0] — 2026-12-06
 
 ### Correções Cartográficas, Performance, Recuperação de Senha e Testes

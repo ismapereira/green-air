@@ -1,4 +1,4 @@
-# Índice da Documentação — Green Air v4.0
+# Índice da Documentação — Green Air v4.2
 
 | Documento | Descrição |
 | :--- | :--- |
@@ -7,4 +7,5 @@
 | [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) | Estética "Herbário Contemporâneo", tipografia, cores e semântica |
 | [INSTALLATION.md](INSTALLATION.md) | Pré-requisitos, configuração XAMPP, build Vite e desenvolvimento |
 | [DATABASE.md](DATABASE.md) | Schema MySQL `green_air`, relacionamentos e índices |
+| [TESTING.md](TESTING.md) | Suíte de testes PHP, typecheck TypeScript e testes E2E Playwright |
 | [CHANGELOG.md](CHANGELOG.md) | Histórico completo de versões e reconstruções |
