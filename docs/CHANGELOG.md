@@ -18,7 +18,8 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 - **Soft-Delete, Lixeira e Trilha de Auditoria:** colunas aditivas `trees.deleted_at` / `deleted_by`, tabela `audit_logs`, `AuditService`, tela `/admin/auditoria` (`AdminAuditController`), abas **Ativas / Lixeira** em `/admin/arvores` com **Restaurar** e **Excluir definitivamente**, e runner idempotente `php database/migrate.php` (`database/migrations/2026_12_06_v5_evolution.sql`).
 - **SEO Territorial & Open Graph:** `SeoController` (`/sitemap.xml` dinâmico e `/robots.txt`) + meta tags Open Graph, Twitter `summary_large_image`, canonical e JSON-LD `Place`/`GeoCoordinates` em cada `/arvore/{id}`.
 - **Integração Climática & Qualidade do Ar (AQI):** `ClimateService` + `GET /api/clima` ativando `OPENWEATHER_API_KEY` com fallback automático gratuito **Open-Meteo** (cache 10 min), exibido no painel `/estatisticas` e na barra do `/mapa`.
-- **Pipeline CI no GitHub Actions (`.github/workflows/ci.yml`):** executa `php -l`, `php tests/run.php`, `npm run typecheck`, `npm run build` e descoberta Playwright E2E a cada push/PR.
+- **Pipeline CI & Deploy Automático InfinityFree (`.github/workflows/ci.yml` e `.github/workflows/deploy.yml`):** CI executa `php -l`, `php tests/run.php`, `npm run typecheck`, `npm run build` e descoberta Playwright E2E; Deploy compila `vendor/` (`--no-dev`) e `public/assets/build/` e sincroniza automaticamente para `/htdocs/` na InfinityFree via `FTP_SERVER`, `FTP_USERNAME` e `FTP_PASSWORD` preservando `.env`, `uploads/` e `storage/`.
+- **Hardening para Hospedagem Compartilhada (InfinityFree):** detecção de HTTPS via `X-Forwarded-Proto` em `config/app.php`, guarda contra `putenv` desabilitado em `config/env.php`, bloqueio direto a arquivos/diretórios internos no `.htaccess` raiz e migration SQL portável sem `USE` fixo.
 
 ---
 

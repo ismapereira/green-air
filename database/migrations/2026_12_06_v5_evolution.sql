@@ -7,7 +7,8 @@
 -- Totalmente segura para o banco green_air existente (zero perda de dados)
 -- ============================================================
 
-USE green_air;
+-- Selecione o banco de destino antes de importar (ex.: green_air local ou if0_xxx na InfinityFree)
+-- Todas as checagens utilizam DATABASE() para máxima portabilidade entre ambientes
 
 -- 1. Coluna trees.deleted_at (idempotente)
 SET @col_deleted_at := (

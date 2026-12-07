@@ -1,0 +1,86 @@
+name: Deploy InfinityFree via FTP
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-infinityfree
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    name: Build, Test & FTP Deploy (InfinityFree)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar PHP 8.2 (extensões GD, EXIF, PDO e cURL)
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mbstring, gd, exif, pdo, pdo_mysql, fileinfo, curl
+          coverage: none
+
+      - name: Instalar autoload de produção (Composer --no-dev)
+        run: composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist --no-progress
+
+      - name: Verificar sintaxe PHP e rodar testes antes do deploy
+        run: |
+          find config public routes src resources/views tests -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+          php tests/run.php
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Instalar dependências frontend e compilar assets Vite (produção)
+        run: |
+          npm ci --no-audit --no-fund
+          npm run typecheck
+          npm run build
+          test -f public/assets/build/.vite/manifest.json
+
+      - name: Enviar arquivos compilados para InfinityFree (/htdocs/)
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftp
+          server-dir: /htdocs/
+          local-dir: ./
+          timeout: 60000
+          exclude: |
+            **/.git*
+            **/.github/**
+            **/.env
+            **/node_modules/**
+            uploads/**
+            storage/cache/**
+            storage/logs/**
+            tests/**
+            e2e/**
+            docs/**
+            resources/ts/**
+            resources/css/**
+            playwright-report/**
+            test-results/**
+            playwright.config.ts
+            tsconfig.json
+            vite.config.ts
+            package.json
+            package-lock.json
+            composer.json
+            composer.lock
+            README.md
+            LICENSE

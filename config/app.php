@@ -7,9 +7,12 @@
  */
 
 // ============================================================
-// Base URL — detecta protocolo e subdiretório automaticamente (XAMPP/LAMP)
+// Base URL — detecta protocolo (incl. proxy HTTPS/Cloudflare) e subdiretório automaticamente
 // ============================================================
-$protocol = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+$isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+    || (strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https')
+    || ((int) ($_SERVER['SERVER_PORT'] ?? 80) === 443);
+$protocol = $isHttps ? 'https' : 'http';
 $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
 $script = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/'));
 $basePath = ($script === '.' || $script === '/') ? '' : rtrim($script, '/');

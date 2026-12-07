@@ -1,7 +1,15 @@
-# Green Air v4.0 — Redireciona requisições da aplicação para public/ preservando uploads/
+# Green Air v5.0 — Redireciona requisições para public/ preservando uploads/ e protegendo diretórios internos
 <IfModule mod_rewrite.c>
     RewriteEngine On
+
+    # Bloqueia acesso HTTP direto a arquivos e pastas sensíveis (segurança em hospedagem compartilhada /htdocs/)
+    RewriteRule ^(\.env|config/|src/|storage/|database/|vendor/|tests/|e2e/|docs/) - [F,L]
+
+    # Permite servir fotos enviadas e recursos de public/ sem loop interno
     RewriteRule ^uploads/ - [L]
+    RewriteRule ^public/ - [L]
+
+    # Redireciona o restante para o Front Controller em public/
     RewriteRule ^$ public/ [L]
     RewriteRule (.*) public/$1 [L]
 </IfModule>

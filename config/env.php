@@ -30,10 +30,12 @@ if (file_exists($envFile)) {
                 $value = $m[1];
             }
 
-            // Definir apenas se não existir no ambiente
+            // Definir apenas se não existir no ambiente (compatível com hosts que restringem putenv)
             if (!array_key_exists($key, $_ENV)) {
                 $_ENV[$key] = $value;
-                putenv("{$key}={$value}");
+                if (function_exists('putenv')) {
+                    @putenv("{$key}={$value}");
+                }
             }
         }
     }

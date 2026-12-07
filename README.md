@@ -30,8 +30,8 @@ Green Air conecta cidadãos, pesquisadores e gestores públicos para mapear, ide
 - **Notificações Interativas (`/notificacoes` + Sino na Navbar):** leitura individual e em massa via AJAX sem recarregar a página.
 - **Comunidade (`/comunidade/sugestoes`):** envio de propostas de espécies e melhorias + vitrine de sugestões aceitas/implementadas.
 
-### Painel Administrativo Unificado (`/admin`)
-- Layout dedicado com sidebar editorial unificada para gestão de **Árvores (com Lixeira Soft-Delete e Restauração)**, **Espécies**, **Status de Conservação**, **Usuários**, **Central de Moderação** (sugestões da comunidade + atualizações de árvores) e **Trilha de Auditoria (`/admin/auditoria`)**, além de **CI automático no GitHub Actions** (`.github/workflows/ci.yml`).
+### Painel Administrativo Unificado (`/admin`) & CI/CD
+- Layout dedicado com sidebar editorial unificada para gestão de **Árvores (com Lixeira Soft-Delete e Restauração)**, **Espécies**, **Status de Conservação**, **Usuários**, **Central de Moderação** (sugestões da comunidade + atualizações de árvores) e **Trilha de Auditoria (`/admin/auditoria`)**, além de **CI automático (`.github/workflows/ci.yml`)** e **Deploy FTP automático para InfinityFree (`.github/workflows/deploy.yml`)**.
 
 ---
 
