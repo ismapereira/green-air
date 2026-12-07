@@ -1,0 +1,69 @@
+name: CI — Green Air Quality & Build
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  php-quality:
+    name: PHP 8.2 Lint & Unit Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar PHP 8.2 com extensões GD, EXIF e PDO
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mbstring, gd, exif, pdo, pdo_mysql, fileinfo, curl
+          coverage: none
+
+      - name: Instalar dependências Composer
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Verificar sintaxe PHP (php -l)
+        run: |
+          find config public routes src resources/views tests -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+
+      - name: Executar suíte de testes unitários e de segurança PHP
+        run: php tests/run.php
+
+  frontend-build:
+    name: TypeScript, Vite Build & Playwright Discovery
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Instalar dependências npm
+        run: npm ci --no-audit --no-fund
+
+      - name: Verificação estrita TypeScript (Ilhas React 19)
+        run: npm run typecheck
+
+      - name: Compilar assets de produção (Vite 6 + Tailwind v4)
+        run: npm run build
+
+      - name: Confirmar geração do manifest Vite
+        run: test -f public/assets/build/.vite/manifest.json
+
+      - name: Validar descoberta de cenários Playwright E2E
+        run: npx playwright test --list

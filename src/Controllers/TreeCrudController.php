@@ -4,9 +4,11 @@ namespace GreenAir\Controllers;
 use GreenAir\Core\Request;
 use GreenAir\Core\Validator;
 use GreenAir\Models\Tree;
+use GreenAir\Models\TreeHistory;
 use GreenAir\Models\TreeSpecies;
 use GreenAir\Models\TreeStatus;
 use GreenAir\Models\User;
+use GreenAir\Services\AuditService;
 use GreenAir\Services\UploadService;
 use GreenAir\Services\BadgeService;
 use GreenAir\Services\AuthService;
@@ -51,6 +53,13 @@ class TreeCrudController extends Controller
         }
 
         if (!empty($errors)) {
+            if ($request->wantsJson()) {
+                $this->json([
+                    'success' => false,
+                    'message' => 'Dados inválidos para cadastro.',
+                    'errors'  => $errors,
+                ], 422);
+            }
             $this->view('tree.create', [
                 'pageTitle' => 'Catalogar Árvore — Green Air',
                 'species'   => (new TreeSpecies())->allSorted(),
@@ -65,6 +74,12 @@ class TreeCrudController extends Controller
         // Upload seguro com verificação real de MIME
         $uploadResult = $uploadService->uploadImage($photoFile, UPLOAD_TREES, 'tree');
         if (!$uploadResult['success']) {
+            if ($request->wantsJson()) {
+                $this->json([
+                    'success' => false,
+                    'message' => $uploadResult['message'] ?? 'Falha no upload da imagem.',
+                ], 422);
+            }
             $this->view('tree.create', [
                 'pageTitle' => 'Catalogar Árvore — Green Air',
                 'species'   => (new TreeSpecies())->allSorted(),
@@ -112,6 +127,21 @@ class TreeCrudController extends Controller
             return $newId;
         });
 
+        // Registrar marco inicial no prontuário fitossanitário e trilha de auditoria
+        (new TreeHistory())->record(
+            $treeId,
+            (int) $user['id'],
+            'created',
+            null,
+            (int) $data['status_id'],
+            $data['observations'] ?: 'Espécime catalogado inicialmente no atlas.',
+            $uploadResult['filename']
+        );
+        AuditService::log('tree.create', 'tree', $treeId, [
+            'species_id' => (int) $data['species_id'],
+            'status_id'  => (int) $data['status_id'],
+        ]);
+
         // Verificar conquistas, invalidar cache de estatísticas e atualizar sessão
         StatsService::invalidateCache();
         $newBadges = (new BadgeService())->checkAndAward((int) $user['id']);
@@ -122,6 +152,18 @@ class TreeCrudController extends Controller
             $badgeNames = array_map(fn($b) => $b['name'], $newBadges);
             $msg .= ' Nova conquista desbloqueada: ' . implode(', ', $badgeNames) . '.';
         }
+
+        // Suporte a sincronização silenciosa de fila Offline-First (PWA)
+        if ($request->wantsJson()) {
+            $this->json([
+                'success'  => true,
+                'tree_id'  => $treeId,
+                'code'     => specimen_code($treeId),
+                'url'      => url('arvore/' . $treeId),
+                'message'  => $msg,
+            ], 201);
+        }
+
         $_SESSION['flash_success'] = $msg;
 
         $this->redirect('arvore/' . $treeId);
@@ -189,6 +231,8 @@ class TreeCrudController extends Controller
         $photoFile = $request->file('photo');
         $photoName = $tree['photo'];
 
+        $photoChanged = false;
+        $historyModel = new TreeHistory();
         if ($photoFile && $photoFile['error'] === UPLOAD_ERR_OK) {
             $uploadResult = $uploadService->uploadImage($photoFile, UPLOAD_TREES, 'tree');
             if (!$uploadResult['success']) {
@@ -204,8 +248,12 @@ class TreeCrudController extends Controller
                 ]);
                 return;
             }
-            $uploadService->delete($tree['photo'], UPLOAD_TREES);
+            // Preserva a foto anterior se a tabela tree_history estiver ativa (fotos comparativas)
+            if (!$historyModel->isAvailable()) {
+                $uploadService->delete($tree['photo'], UPLOAD_TREES);
+            }
             $photoName = $uploadResult['filename'];
+            $photoChanged = true;
         }
 
         $db = Database::getConnection();
@@ -237,6 +285,29 @@ class TreeCrudController extends Controller
             'tree_id' => (int) $id,
         ]);
 
+        // Registrar evento no prontuário fitossanitário (mudança de status, foto comparativa ou edição)
+        $statusChanged = (int) $tree['status_id'] !== (int) $data['status_id'];
+        $eventType = $statusChanged ? 'status_change' : ($photoChanged ? 'photo_update' : 'updated');
+        $historyNote = $statusChanged
+            ? 'Estado fitossanitário atualizado.'
+            : ($photoChanged ? 'Nova fotografia comparativa adicionada ao registro.' : 'Dados cadastrais revisados.');
+        if ($data['observations'] !== '' && $data['observations'] !== (string) ($tree['observations'] ?? '')) {
+            $historyNote .= ' ' . $data['observations'];
+        }
+        $historyModel->record(
+            (int) $id,
+            (int) $user['id'],
+            $eventType,
+            $statusChanged ? (int) $tree['status_id'] : null,
+            $statusChanged ? (int) $data['status_id'] : null,
+            $historyNote,
+            $photoChanged ? $photoName : null
+        );
+        AuditService::log('tree.update', 'tree', (int) $id, [
+            'status_changed' => $statusChanged,
+            'photo_changed'  => $photoChanged,
+        ]);
+
         StatsService::invalidateCache();
         $_SESSION['flash_success'] = 'Ficha da árvore atualizada com sucesso!';
         $this->redirect('arvore/' . (int) $id);
@@ -258,13 +329,16 @@ class TreeCrudController extends Controller
             return;
         }
 
-        $photo = $treeModel->deleteWithRelations((int) $id);
-        if ($photo) {
-            (new UploadService())->delete($photo, UPLOAD_TREES);
+        $result = $treeModel->softDelete((int) $id, (int) $user['id']);
+        if (!$result['soft_deleted'] && !empty($result['photo'])) {
+            (new UploadService())->delete($result['photo'], UPLOAD_TREES);
         }
 
+        AuditService::log($result['soft_deleted'] ? 'tree.soft_delete' : 'tree.force_delete', 'tree', (int) $id);
         StatsService::invalidateCache();
-        $_SESSION['flash_success'] = 'Registro da árvore removido permanentemente.';
+        $_SESSION['flash_success'] = $result['soft_deleted']
+            ? 'Registro da árvore arquivado com segurança.'
+            : 'Registro da árvore removido permanentemente.';
         $this->redirect('painel');
     }
 

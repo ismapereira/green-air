@@ -40,9 +40,10 @@ class StatsService
         return $this->cache->remember('stats_summary', self::STATS_TTL, function (): array {
             $db = Database::getConnection();
 
-            $totalTrees = $this->treeModel->count();
+            $totalTrees = $this->treeModel->countActive();
             $totalSpecies = $this->treeModel->countDistinctSpecies();
-            $totalContributors = (int) $db->query("SELECT COUNT(DISTINCT user_id) FROM trees")->fetchColumn();
+            $active = $this->treeModel->activeClause('');
+            $totalContributors = (int) $db->query("SELECT COUNT(DISTINCT user_id) FROM trees WHERE {$active}")->fetchColumn();
 
             return [
                 'totalTrees'         => $totalTrees,
@@ -192,12 +193,14 @@ class StatsService
         $safeLimit = max(1, $limit);
         return $this->cache->remember("stats_top_contributors_{$safeLimit}", self::STATS_TTL, function () use ($safeLimit): array {
             $db = Database::getConnection();
+            $activeT = $this->treeModel->activeClause('t');
+            $activeT2 = $this->treeModel->activeClause('t2');
             $stmt = $db->prepare(
                 "SELECT u.id, u.name, u.photo, u.points, ul.name AS level_name, COUNT(t.id) AS total_trees
                  FROM users u
                  JOIN user_levels ul ON u.level_id = ul.id
-                 LEFT JOIN trees t ON u.id = t.user_id
-                 WHERE u.points > 0 OR EXISTS (SELECT 1 FROM trees t2 WHERE t2.user_id = u.id)
+                 LEFT JOIN trees t ON u.id = t.user_id AND {$activeT}
+                 WHERE u.points > 0 OR EXISTS (SELECT 1 FROM trees t2 WHERE t2.user_id = u.id AND {$activeT2})
                  GROUP BY u.id, u.name, u.photo, u.points, ul.name
                  ORDER BY u.points DESC, total_trees DESC
                  LIMIT :limit"

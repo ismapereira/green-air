@@ -1,4 +1,4 @@
-# Arquitetura — Green Air v4.2
+# Arquitetura — Green Air v5.0
 
 ## Visão Geral (Arquitetura Híbrida PHP 8.2 + Ilhas React 19 / TypeScript)
 
@@ -17,10 +17,10 @@ public/index.php (Front Controller + Security Headers)
    ▼
 GreenAir\Core\App
    ├── Router (GET/POST/PUT/PATCH/DELETE + CSRF automático em mutações)
-   ├── Middleware Pipeline (CsrfMiddleware → AuthMiddleware → AdminMiddleware)
-   └── Controller (Web MVC ou API JSON)
-          ├── Models (PDO Prepared Statements + allowlist de identificadores + PasswordReset SHA-256)
-          ├── Services (AuthService, RateLimitService, StatsService + CacheService, BadgeService, ExportService, MailService, UploadService)
+   ├── Middleware Pipeline (CsrfMiddleware → AuthMiddleware → AdminMiddleware → RateLimitMiddleware)
+   └── Controller (Web MVC, API JSON, SEO/Sitemap, PWA Manifest/SW)
+          ├── Models (PDO Prepared Statements + Soft-Delete + TreeHistory + PasswordReset SHA-256)
+          ├── Services (AuthService, RateLimitService, AuditService, ClimateService, SpeciesIdentificationService, StatsService + CacheService, BadgeService, ExportService, MailService, UploadService GD/WebP)
           └── Views PHP (layout/base.php ou layout/admin.php)
                  ├── Vite::headTags() / Vite::scriptTags() via manifest.json
                  └── island('nome', $props) → Hidratação React 19 + TypeScript
@@ -46,6 +46,9 @@ GreenAir\Core\App
 - `resources/ts/main.tsx`: Engine de hidratação com `React.lazy`, `Suspense` e `IslandErrorBoundary` isolado por componente.
 - `resources/ts/lib/api.ts`: Cliente HTTP `apiFetch()` que injeta `X-CSRF-TOKEN` e resolve `BASE_URL` automaticamente, além de helpers de geocodificação direta/reversa via Nominatim.
 - `resources/ts/lib/mapTiles.ts`: Configuração centralizada de camadas cartográficas 100% gratuitas sem chave de API (**Atlas Claro OSM Editorial**, **Cartográfico Esri** e **Satélite Esri**).
+- `resources/ts/lib/heatmapLayer.ts`: Camada nativa HTML5 Canvas de Mapa de Calor (*Heatmap*) para Leaflet, sem dependências CJS legadas.
+- `resources/ts/lib/exif.ts`: Parser binário EXIF APP1/TIFF client-side (zero dependências) para extrair GPS de fotografias JPEG de campo antes da compressão.
+- `resources/ts/lib/offlineQueue.ts`: Fila persistente em IndexedDB (`green-air-field-v1`) para Modo Campo Offline-First com sincronização automática.
 - `resources/ts/types/index.ts`: Contratos TypeScript estritos espelhando os payloads do backend PHP.
 - `resources/ts/islands/`:
   - `NavbarIsland.tsx` — Navegação editorial, popover de notificações AJAX e dropdown de conta.
@@ -66,5 +69,6 @@ GreenAir\Core\App
 2. **SQL Injection:** 100% PDO Prepared Statements (`ATTR_EMULATE_PREPARES = false`) + allowlist regex em `Model::sanitizeIdentifier()` e `Validator::existsInTable()`.
 3. **XSS:** Helper `e()` obrigatório em saídas HTML e serialização `island()` com flags `JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT`.
 4. **CSV Injection:** `ExportService::safeCsvCell()` neutraliza células iniciadas por `=`, `+`, `-`, `@`.
-5. **Upload Seguro:** `UploadService` valida MIME real via `finfo`, tamanho máximo (5 MB) e gera nomes únicos; exclusões removem também o arquivo físico em disco.
-6. **Rate Limiting em Janela Deslizante:** `RateLimitService` persiste contadores com chaves hasheadas em SHA-256 em `storage/cache/ratelimit/` (isolado da invalidação de cache `stats_*`), protegendo `/esqueci-senha` (5/15min por IP e 3/15min por e-mail), `/registro` (5/h por IP) e `/api/arvore/{id}/sugestao` (10/h por usuário, com resposta HTTP `429` + header `Retry-After`), complementar ao controle de login em `AuthService`.
+5. **Upload Seguro, Sanitização EXIF e WebP:** `UploadService` valida MIME real via `finfo`, corrige rotação EXIF antes de reencodar via PHP GD (eliminando 100% dos metadados privados EXIF/IPTC/XMP e possíveis payloads) e gera thumbnails WebP de `400px` em `uploads/trees/thumbs/`.
+6. **Rate Limiting Atômico em Janela Deslizante:** `RateLimitService` usa bloqueio exclusivo `flock()` (`attempt()`), coleta de lixo probabilística (`purgeExpired()`) e chaves hasheadas em SHA-256 em `storage/cache/ratelimit/`, acoplado ao `RateLimitMiddleware` parametrizável (`rate:<bucket>,<max>,<window>[,ip|user]`).
+7. **Governança, Soft-Delete e Auditoria:** `AuditService` grava ações críticas em `audit_logs` (`/admin/auditoria`), e `Tree::softDelete()` arquiva exclusões em lixeira com restauração reversível.

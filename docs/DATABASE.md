@@ -1,6 +1,6 @@
-# Banco de Dados — Green Air v4.0
+# Banco de Dados — Green Air v5.0
 
-> **Compatibilidade:** O schema `green_air` da v3.x foi 100% preservado sem migrações destrutivas. Na v4.0, a tabela `tree_suggestions` foi ativada para o fluxo colaborativo de sugestões de atualização diretamente na ficha de cada árvore.
+> **Compatibilidade:** O schema `green_air` da v3.x/v4.x foi 100% preservado sem migrações destrutivas. Na v5.0, execute `php database/migrate.php` (ou importe `database/migrations/2026_12_06_v5_evolution.sql`) para aplicar de forma idempotente as colunas de soft-delete (`trees.deleted_at`, `trees.deleted_by`), o índice geográfico `idx_trees_lat_lng`, a tabela de prontuário fitossanitário (`tree_history`) e a trilha de auditoria (`audit_logs`). Mesmo antes da migration, todos os models degradam graciosamente sem erros.
 
 ## Diagrama Relacional
 
@@ -96,12 +96,44 @@ Status de preservação.
 | name        | VARCHAR(50)  | Nome do status          |
 | description | VARCHAR(255) | Descrição do status     |
 
+### `tree_history` (v5.0 — Aditiva)
+Prontuário fitossanitário e linha do tempo de fotografias comparativas por espécime.
+
+| Coluna             | Tipo           | Descrição                                                                 |
+| ------------------ | -------------- | ------------------------------------------------------------------------- |
+| id                 | INT PK AI      | Identificador único                                                       |
+| tree_id            | INT            | Árvore associada (`trees.id`)                                             |
+| user_id            | INT NULL       | Contribuidor/moderador responsável                                        |
+| event_type         | VARCHAR(40)    | `created`, `updated`, `status_change`, `photo_update`, `suggestion_approved`, `restored` |
+| previous_status_id | INT NULL       | Status anterior (em transições fitossanitárias)                           |
+| new_status_id      | INT NULL       | Novo status                                                               |
+| notes              | TEXT NULL      | Notas de campo ou descrição da alteração                                  |
+| photo              | VARCHAR(255)   | Nome do arquivo fotográfico comparativo                                   |
+| created_at         | TIMESTAMP      | Data/hora do marco                                                        |
+
+### `audit_logs` (v5.0 — Aditiva)
+Trilha de auditoria de governança e moderação exibida em `/admin/auditoria`.
+
+| Coluna      | Tipo         | Descrição                                                   |
+| ----------- | ------------ | ----------------------------------------------------------- |
+| id          | BIGINT PK AI | Identificador único                                         |
+| user_id     | INT NULL     | Ator responsável pela operação                              |
+| action      | VARCHAR(80)  | Código da ação (`tree.soft_delete`, `tree.restore`, etc.)   |
+| entity_type | VARCHAR(50)  | Tipo de entidade (`tree`, `user`, `suggestion`, etc.)       |
+| entity_id   | INT NULL     | ID do registro afetado                                      |
+| details     | TEXT NULL    | Metadados estruturados em JSON                              |
+| ip_address  | VARCHAR(45)  | Endereço IP da requisição                                   |
+| user_agent  | VARCHAR(255) | Agente do navegador                                         |
+| created_at  | TIMESTAMP    | Momento do registro                                         |
+
 ### Índices de Performance
 
 ```sql
--- Consultas do mapa (filtros)
+-- Consultas do mapa (filtros e Bounding Box v4.1)
 CREATE INDEX idx_trees_species ON trees(species_id);
 CREATE INDEX idx_trees_status ON trees(status_id);
+CREATE INDEX idx_trees_lat_lng ON trees(latitude, longitude);
+CREATE INDEX idx_trees_deleted_at ON trees(deleted_at);
 
 -- Dashboard (contagens por período)
 CREATE INDEX idx_trees_created ON trees(created_at);

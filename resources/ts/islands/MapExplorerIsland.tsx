@@ -18,11 +18,15 @@ import {
     RotateCcw,
     Maximize2,
     Loader2,
+    Flame,
+    AlertTriangle,
+    Thermometer,
 } from 'lucide-react';
-import type { SpeciesItem, StatusItem, TreeMapItem } from '@/types';
+import type { ClimateSnapshot, SpeciesItem, StatusItem, TreeMapItem } from '@/types';
 import { apiFetch, appUrl, emitToast, searchPlace, type GeocodeResult } from '@/lib/api';
 import { getStatusVisual } from '@/lib/status';
 import { createMapTileLayer, MAP_TILE_CONFIGS, type MapTileStyle } from '@/lib/mapTiles';
+import { CanvasHeatmapLayer, type HeatPoint } from '@/lib/heatmapLayer';
 
 interface MapExplorerProps {
     species: SpeciesItem[];
@@ -40,6 +44,7 @@ export default function MapExplorerIsland({ species, statuses, isAuthenticated }
     const mapRef = useRef<L.Map | null>(null);
     const tileLayerRef = useRef<L.TileLayer | null>(null);
     const clusterRef = useRef<L.MarkerClusterGroup | null>(null);
+    const heatmapRef = useRef<CanvasHeatmapLayer | null>(null);
     const gpsMarkerRef = useRef<L.Marker | null>(null);
 
     // Estado dos filtros e dados
@@ -49,8 +54,11 @@ export default function MapExplorerIsland({ species, statuses, isAuthenticated }
     const [statusId, setStatusId] = useState('');
     const [sizeFilter, setSizeFilter] = useState('');
     const [searchText, setSearchText] = useState('');
+    const [riskOnly, setRiskOnly] = useState(false);
+    const [showHeatmap, setShowHeatmap] = useState(false);
     const [boundsFilter, setBoundsFilter] = useState<string | null>(null);
     const [viewportMoved, setViewportMoved] = useState(false);
+    const [climate, setClimate] = useState<ClimateSnapshot | null>(null);
 
     // Estado da UI cartográfica
     const [tileStyle, setTileStyle] = useState<MapTileStyle>('editorial');
@@ -140,9 +148,23 @@ export default function MapExplorerIsland({ species, statuses, isAuthenticated }
             map.remove();
             mapRef.current = null;
             clusterRef.current = null;
+            heatmapRef.current = null;
             tileLayerRef.current = null;
             gpsMarkerRef.current = null;
         };
+    }, []);
+
+    // Busca assíncrona de clima e qualidade do ar (não bloqueia carregamento do mapa)
+    useEffect(() => {
+        apiFetch<{ success: boolean; data: ClimateSnapshot }>('api/clima')
+            .then((res) => {
+                if (res.success && res.data?.available) {
+                    setClimate(res.data);
+                }
+            })
+            .catch(() => {
+                // Opcional: falha silenciosa caso API externa esteja offline
+            });
     }, []);
 
     // Alterna camada de mapa (Atlas Claro / Cartográfico / Satélite — todos sem API key)
@@ -171,9 +193,10 @@ export default function MapExplorerIsland({ species, statuses, isAuthenticated }
         if (statusId) params.set('status_id', statusId);
         if (sizeFilter) params.set('size', sizeFilter);
         if (searchText.trim()) params.set('q', searchText.trim());
+        if (riskOnly) params.set('risk_only', '1');
         if (boundsFilter) params.set('bounds', boundsFilter);
         return params.toString();
-    }, [speciesId, statusId, sizeFilter, searchText, boundsFilter]);
+    }, [speciesId, statusId, sizeFilter, searchText, riskOnly, boundsFilter]);
 
     // Carrega árvores da API com debounce suave na busca textual
     const loadTrees = useCallback(async () => {
@@ -235,6 +258,40 @@ export default function MapExplorerIsland({ species, statuses, isAuthenticated }
             map.fitBounds(L.latLngBounds(bounds), { padding: [50, 50], maxZoom: 15 });
         }
     }, [trees, selectedTree, filterQuery]);
+
+    // Sincroniza camada de Mapa de Calor (Heatmap Canvas nativo)
+    useEffect(() => {
+        const map = mapRef.current;
+        if (!map) return;
+
+        if (!showHeatmap) {
+            if (heatmapRef.current) {
+                map.removeLayer(heatmapRef.current);
+                heatmapRef.current = null;
+            }
+            return;
+        }
+
+        const heatPoints: HeatPoint[] = trees.map((t) => {
+            const weight =
+                t.status_slug === 'risk'
+                    ? 1.0
+                    : t.status_slug === 'pruning' || t.status_slug === 'sick'
+                      ? 0.85
+                      : 0.6;
+            return [t.latitude, t.longitude, weight];
+        });
+
+        if (!heatmapRef.current) {
+            heatmapRef.current = new CanvasHeatmapLayer(heatPoints, {
+                radius: 28,
+                blur: 20,
+                maxOpacity: 0.84,
+            }).addTo(map);
+        } else {
+            heatmapRef.current.setLatLngs(heatPoints);
+        }
+    }, [showHeatmap, trees]);
 
     // Busca de endereço externo (Nominatim) sob demanda
     const handlePlaceSearch = async () => {
@@ -305,10 +362,18 @@ export default function MapExplorerIsland({ species, statuses, isAuthenticated }
         setStatusId('');
         setSizeFilter('');
         setSearchText('');
+        setRiskOnly(false);
+        setBoundsFilter(null);
         setPlaceResults([]);
     };
 
-    const activeFilterCount = [speciesId, statusId, sizeFilter, searchText.trim()].filter(Boolean).length;
+    const activeFilterCount = [
+        speciesId,
+        statusId,
+        sizeFilter,
+        searchText.trim(),
+        riskOnly ? '1' : '',
+    ].filter(Boolean).length;
 
     // Contagem por status para legenda dinâmica
     const statusBreakdown = useMemo(() => {
@@ -521,7 +586,7 @@ export default function MapExplorerIsland({ species, statuses, isAuthenticated }
                                             }`}
                                         >
                                             <img
-                                                src={tree.photo_url}
+                                                src={tree.thumb_url || tree.photo_url}
                                                 alt={tree.species_name}
                                                 loading="lazy"
                                                 className="h-12 w-12 shrink-0 rounded-lg object-cover bg-surface-subtle"
@@ -639,6 +704,62 @@ export default function MapExplorerIsland({ species, statuses, isAuthenticated }
                                 </button>
                             ))}
                         </div>
+
+                        {/* Toggle Mapa de Calor (Densidade / Ilhas de Calor) */}
+                        <button
+                            type="button"
+                            onClick={() => setShowHeatmap((v) => !v)}
+                            aria-pressed={showHeatmap}
+                            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold shadow-md backdrop-blur-sm transition-colors ${
+                                showHeatmap
+                                    ? 'border-terracotta-600 bg-terracotta-600 text-white'
+                                    : 'border-line bg-surface/95 text-ink-800 hover:bg-surface-subtle'
+                            }`}
+                            title="Alternar mapa de calor de arborização"
+                        >
+                            <Flame className="h-3.5 w-3.5" />
+                            Mapa de Calor
+                        </button>
+
+                        {/* Filtro Rápido: Árvores em Risco / Poda (Gestão Municipal) */}
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setRiskOnly((v) => !v);
+                                if (!riskOnly) setStatusId('');
+                            }}
+                            aria-pressed={riskOnly}
+                            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold shadow-md backdrop-blur-sm transition-colors ${
+                                riskOnly
+                                    ? 'border-red-700 bg-red-600 text-white'
+                                    : 'border-line bg-surface/95 text-ink-800 hover:bg-surface-subtle'
+                            }`}
+                            title="Destacar árvores em risco de queda, doentes ou precisando de poda"
+                        >
+                            <AlertTriangle className="h-3.5 w-3.5" />
+                            Risco / Poda
+                        </button>
+
+                        {/* Pílula Climática & AQI em Tempo Real (Desktop) */}
+                        {climate && climate.temperature_c !== null && (
+                            <div
+                                className="hidden items-center gap-2 rounded-xl border border-line bg-surface/95 px-3 py-1.5 text-xs shadow-md backdrop-blur-sm xl:inline-flex"
+                                title={`Clima em ${climate.city} (${climate.provider}) — Qualidade do ar: ${climate.aqi_label}`}
+                            >
+                                <Thermometer className="h-3.5 w-3.5 text-terracotta-600" />
+                                <span className="font-mono font-semibold text-ink-900 tabular-nums">
+                                    {climate.temperature_c.toFixed(1)}°C
+                                </span>
+                                <span className="text-ink-300">|</span>
+                                <span className="inline-flex items-center gap-1 font-medium text-ink-700">
+                                    <span
+                                        className="h-2 w-2 rounded-full"
+                                        style={{ backgroundColor: climate.aqi_color }}
+                                    />
+                                    Ar: {climate.aqi_label}
+                                </span>
+                            </div>
+                        )}
 
                         {/* Controle de Bounding Box Espacial (Buscar nesta área) */}
                         {boundsFilter ? (

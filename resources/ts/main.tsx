@@ -1,5 +1,7 @@
 import React, { Component, Suspense, lazy, type ComponentType, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { appUrl } from '@/lib/api';
+import { syncOfflineTrees } from '@/lib/offlineQueue';
 
 /**
  * Engine de Hidratação de Ilhas React 19 — Green Air v4.0
@@ -103,4 +105,19 @@ if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', hydrateIslands);
 } else {
     hydrateIslands();
+}
+
+// Registro do Service Worker PWA (Modo Campo) e sincronização automática ao voltar online
+if (typeof window !== 'undefined') {
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+            navigator.serviceWorker.register(appUrl('sw.js')).catch(() => {
+                // Ambiente sem HTTPS/localhost suportado — falha silenciosa
+            });
+        });
+    }
+
+    window.addEventListener('online', () => {
+        syncOfflineTrees().catch(() => undefined);
+    });
 }

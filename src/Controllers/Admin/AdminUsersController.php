@@ -3,6 +3,7 @@ namespace GreenAir\Controllers\Admin;
 
 use GreenAir\Controllers\Controller;
 use GreenAir\Core\Request;
+use GreenAir\Services\AuditService;
 use Database;
 use PDO;
 
@@ -96,6 +97,10 @@ class AdminUsersController extends Controller
 
         $stmt = $db->prepare("UPDATE users SET role = :role WHERE id = :id");
         $stmt->execute(['role' => $newRole, 'id' => (int) $id]);
+
+        AuditService::log('user.role_change', 'user', (int) $id, [
+            'new_role' => $newRole,
+        ]);
 
         $_SESSION['flash_success'] = 'Cargo do usuário atualizado com sucesso.';
         $this->redirect('admin/usuarios');

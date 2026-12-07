@@ -65,19 +65,30 @@ class App
     }
 
     /**
-     * Executa um middleware pelo apelido registrado
+     * Executa um middleware pelo apelido registrado (suporta parâmetros via 'nome:arg1,arg2')
      */
-    private function executeMiddleware(string $name): void
+    private function executeMiddleware(string $spec): void
     {
         $middlewares = [
             'csrf'  => \GreenAir\Middleware\CsrfMiddleware::class,
             'auth'  => \GreenAir\Middleware\AuthMiddleware::class,
             'admin' => \GreenAir\Middleware\AdminMiddleware::class,
+            'rate'  => \GreenAir\Middleware\RateLimitMiddleware::class,
         ];
+
+        $name = $spec;
+        $params = '';
+        if (str_contains($spec, ':')) {
+            [$name, $params] = explode(':', $spec, 2);
+        }
 
         if (isset($middlewares[$name])) {
             $middleware = new $middlewares[$name]();
-            $middleware->handle($this->request);
+            if ($params !== '') {
+                $middleware->handle($this->request, $params);
+            } else {
+                $middleware->handle($this->request);
+            }
         }
     }
 

@@ -138,7 +138,7 @@ $analyticsProps = [
                         <?php $meta = tree_status_meta((string) $tree['status_name']); ?>
                         <a href="<?= url('arvore/' . $tree['id']) ?>"
                            class="flex items-center gap-3 rounded-xl border border-stone-line bg-canvas/60 p-2.5 transition-colors hover:border-canopy-300 hover:bg-surface">
-                            <img src="<?= url('uploads/trees/' . $tree['photo']) ?>"
+                            <img src="<?= e(tree_thumb_url((string) $tree['photo'])) ?>"
                                  alt="<?= e($tree['species_name']) ?>"
                                  loading="lazy"
                                  class="h-12 w-12 shrink-0 rounded-lg object-cover bg-linen">

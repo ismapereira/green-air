@@ -4,11 +4,11 @@ namespace GreenAir\Controllers;
 use GreenAir\Core\Request;
 use GreenAir\Core\Validator;
 use GreenAir\Models\Tree;
+use GreenAir\Models\TreeHistory;
 use GreenAir\Models\TreeSpecies;
 use GreenAir\Models\TreeStatus;
 use GreenAir\Models\TreeSuggestion;
 use GreenAir\Services\BadgeService;
-use GreenAir\Services\RateLimitService;
 
 /**
  * TreeController — Catálogo Público (/arvores), Ficha Botânica (/arvore/{id})
@@ -74,37 +74,66 @@ class TreeController extends Controller
         $isAdmin = $currentUser && (($currentUser['role'] ?? '') === 'admin');
 
         $suggestions = (new TreeSuggestion())->getForTree($treeId, 8);
+        $history = (new TreeHistory())->getForTree($treeId, 20);
+
+        // Para árvores anteriores à v5.0 sem registros na tree_history, sintetiza o marco inicial
+        if (empty($history)) {
+            $history = [[
+                'id'                   => 0,
+                'event_type'           => 'created',
+                'user_name'            => $tree['user_name'],
+                'previous_status_name' => null,
+                'new_status_name'      => $tree['status_name'],
+                'notes'                => $tree['observations'] ?: 'Espécime catalogado inicialmente no atlas.',
+                'photo'                => $tree['photo'],
+                'created_at'           => $tree['created_at'],
+            ]];
+        }
+
+        // Metadados ricos Open Graph + JSON-LD territorial para compartilhamento e SEO
+        $sciPart = !empty($tree['scientific_name']) ? " ({$tree['scientific_name']})" : '';
+        $addrPart = !empty($tree['address']) ? " — {$tree['address']}" : '';
+        $metaDescription = "{$tree['species_name']}{$sciPart}, estado {$tree['status_name']}{$addrPart}. Espécime {$tree['code']} catalogado no atlas aberto Green Air.";
+
+        $jsonLd = [
+            '@context'    => 'https://schema.org',
+            '@type'       => 'Place',
+            'name'        => $tree['species_name'] . ' ' . $tree['code'],
+            'description' => $metaDescription,
+            'image'       => $tree['photo_url'],
+            'url'         => url('arvore/' . $tree['id']),
+            'geo'         => [
+                '@type'     => 'GeoCoordinates',
+                'latitude'  => (float) $tree['latitude'],
+                'longitude' => (float) $tree['longitude'],
+            ],
+            'address'     => $tree['address'] ?: null,
+        ];
 
         $this->view('tree.show', [
-            'pageTitle'   => $tree['species_name'] . ' ' . $tree['code'] . ' — Green Air',
-            'tree'        => $tree,
-            'isOwner'     => $isOwner,
-            'canEdit'     => $isOwner || $isAdmin,
-            'suggestions' => $suggestions,
+            'pageTitle'       => $tree['species_name'] . ' ' . $tree['code'] . ' — Green Air',
+            'metaDescription' => $metaDescription,
+            'ogImage'         => $tree['photo_url'],
+            'ogType'          => 'article',
+            'canonicalUrl'    => url('arvore/' . $tree['id']),
+            'jsonLd'          => $jsonLd,
+            'tree'            => $tree,
+            'isOwner'         => $isOwner,
+            'canEdit'         => $isOwner || $isAdmin,
+            'suggestions'     => $suggestions,
+            'history'         => $history,
         ]);
     }
 
     /**
      * API JSON — Registra sugestão colaborativa de atualização em uma árvore existente
-     * POST /api/arvore/{id}/sugestao (autenticado + CSRF)
+     * POST /api/arvore/{id}/sugestao (autenticado + CSRF + RateLimitMiddleware)
      */
     public function storeSuggestion(Request $request, string $id): void
     {
         $user = $this->auth();
         if (!$user) {
             $this->json(['success' => false, 'message' => 'Faça login para enviar uma sugestão.'], 401);
-        }
-
-        // Proteção anti-spam: máximo de 10 sugestões por usuário por hora
-        $limiter = new RateLimitService();
-        $userKey = 'user_' . (int) $user['id'];
-        if ($limiter->tooManyAttempts('tree_suggestion', $userKey, 10, 3600)) {
-            $retryAfter = $limiter->availableIn('tree_suggestion', $userKey, 3600);
-            header('Retry-After: ' . $retryAfter);
-            $this->json([
-                'success' => false,
-                'message' => 'Você atingiu o limite horário de sugestões. Aguarde alguns minutos.',
-            ], 429);
         }
 
         $treeId = (int) $id;
@@ -131,8 +160,6 @@ class TreeController extends Controller
         if (!$createdId) {
             $this->json(['success' => false, 'message' => 'Não foi possível salvar sua sugestão.'], 500);
         }
-
-        $limiter->hit('tree_suggestion', $userKey, 3600);
 
         // Verifica conquista de sugestões de atualização (ex: Olho Vivo)
         $newBadges = (new BadgeService())->checkAndAward((int) $user['id']);

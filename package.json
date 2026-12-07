@@ -1,6 +1,6 @@
 {
     "name": "green-air",
-    "version": "4.2.0",
+    "version": "5.0.0",
     "description": "Plataforma open-source de georreferenciamento e catalogação de árvores urbanas",
     "private": true,
     "type": "module",

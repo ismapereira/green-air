@@ -175,18 +175,17 @@ class AuthController extends Controller
             return;
         }
 
-        // Rate limiting por IP (5/15min) e por e-mail (3/15min) contra abuso de SMTP
+        // Rate limiting atômico por IP (5/15min) e por e-mail (3/15min) contra abuso de SMTP
         $limiter = new RateLimitService();
         $windowSec = 900; // 15 minutos
 
-        if (
-            $limiter->tooManyAttempts('forgot_ip', $ip, 5, $windowSec) ||
-            $limiter->tooManyAttempts('forgot_email', $email, 3, $windowSec)
-        ) {
-            $waitSec = max(
-                $limiter->availableIn('forgot_ip', $ip, $windowSec),
-                $limiter->availableIn('forgot_email', $email, $windowSec)
-            );
+        $ipCheck = $limiter->attempt('forgot_ip', $ip, 5, $windowSec);
+        $emailCheck = $ipCheck['allowed']
+            ? $limiter->attempt('forgot_email', $email, 3, $windowSec)
+            : ['allowed' => false, 'retry_after' => $ipCheck['retry_after']];
+
+        if (!$ipCheck['allowed'] || !$emailCheck['allowed']) {
+            $waitSec = max((int) $ipCheck['retry_after'], (int) $emailCheck['retry_after']);
             $waitMin = max(1, (int) ceil($waitSec / 60));
 
             $this->view('auth.forgot', [
@@ -196,9 +195,6 @@ class AuthController extends Controller
             ]);
             return;
         }
-
-        $limiter->hit('forgot_ip', $ip, $windowSec);
-        $limiter->hit('forgot_email', $email, $windowSec);
 
         $user = (new User())->findByEmail($email);
         if ($user) {

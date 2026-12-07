@@ -4,7 +4,8 @@ namespace GreenAir\Models;
 use PDO;
 
 /**
- * Model de Árvores — Consultas geoespaciais, catálogo paginado, estatísticas e remoção segura
+ * Model de Árvores — Consultas geoespaciais, catálogo paginado, estatísticas,
+ * filtro de risco/poda, sitemap e soft-delete seguro com restauração
  *
  * @package GreenAir\Models
  */
@@ -17,11 +18,55 @@ class Tree extends Model
         'size', 'age_approx', 'observations', 'photo',
     ];
 
+    private static ?bool $softDeleteEnabled = null;
+
+    /**
+     * Detecta (com cache por requisição) se a coluna trees.deleted_at já foi migrada
+     * Garante 100% de compatibilidade mesmo antes de executar php database/migrate.php
+     */
+    public function hasSoftDelete(): bool
+    {
+        if (self::$softDeleteEnabled !== null) {
+            return self::$softDeleteEnabled;
+        }
+        try {
+            $stmt = $this->db->query("SHOW COLUMNS FROM trees LIKE 'deleted_at'");
+            self::$softDeleteEnabled = (bool) $stmt->fetchColumn();
+        } catch (\Throwable) {
+            self::$softDeleteEnabled = false;
+        }
+        return self::$softDeleteEnabled;
+    }
+
+    /**
+     * Fragmento SQL para selecionar apenas registros ativos (não arquivados)
+     */
+    public function activeClause(string $alias = 't'): string
+    {
+        if (!$this->hasSoftDelete()) {
+            return '1=1';
+        }
+        $prefix = $alias !== '' ? $alias . '.' : '';
+        return "{$prefix}deleted_at IS NULL";
+    }
+
+    /**
+     * Conta apenas árvores ativas (exclui arquivadas quando soft-delete está ativo)
+     */
+    public function countActive(): int
+    {
+        $active = $this->activeClause('');
+        $row = $this->fetchOne("SELECT COUNT(*) AS total FROM trees WHERE {$active}");
+        return (int) ($row['total'] ?? 0);
+    }
+
     /**
      * Busca uma árvore pelo ID com dados completos de espécie, status e autor
      */
-    public function findWithDetails(int $id): ?array
+    public function findWithDetails(int $id, bool $includeDeleted = false): ?array
     {
+        $extra = (!$includeDeleted && $this->hasSoftDelete()) ? 'AND t.deleted_at IS NULL' : '';
+
         $sql = "SELECT t.*,
                     ts.name AS species_name, ts.scientific_name,
                     tst.name AS status_name, tst.description AS status_description,
@@ -32,7 +77,7 @@ class Tree extends Model
                 JOIN tree_status tst ON t.status_id = tst.id
                 JOIN users u ON t.user_id = u.id
                 JOIN user_levels ul ON u.level_id = ul.id
-                WHERE t.id = :id
+                WHERE t.id = :id {$extra}
                 LIMIT 1";
 
         return $this->fetchOne($sql, ['id' => $id]);
@@ -40,7 +85,7 @@ class Tree extends Model
 
     /**
      * Retorna árvores enriquecidas para o Mapa Interativo e Exportação de Dados Abertos
-     * Suporta filtros por espécie, status, porte e busca textual (q)
+     * Suporta filtros por espécie, status, porte, risco/poda, busca textual (q) e bounds
      */
     public function forMap(array $filters = []): array
     {
@@ -134,13 +179,33 @@ class Tree extends Model
     }
 
     /**
+     * Lista enxuta (id + updated_at/created_at) para geração de /sitemap.xml
+     */
+    public function forSitemap(int $limit = 5000): array
+    {
+        $active = $this->activeClause('');
+        $stmt = $this->db->prepare(
+            "SELECT id, COALESCE(updated_at, created_at) AS last_mod
+             FROM trees
+             WHERE {$active}
+             ORDER BY id DESC
+             LIMIT :lim"
+        );
+        $stmt->bindValue('lim', max(1, min(50000, $limit)), PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->fetchAll();
+    }
+
+    /**
      * Retorna distribuição de árvores por espécie
      */
     public function countBySpecies(): array
     {
+        $active = $this->activeClause('t');
         $sql = "SELECT ts.name AS species_name, ts.scientific_name, COUNT(*) AS total
                 FROM trees t
                 JOIN tree_species ts ON t.species_id = ts.id
+                WHERE {$active}
                 GROUP BY ts.id, ts.name, ts.scientific_name
                 ORDER BY total DESC";
 
@@ -152,9 +217,11 @@ class Tree extends Model
      */
     public function countByStatus(): array
     {
+        $active = $this->activeClause('t');
         $sql = "SELECT tst.name AS status_name, COUNT(*) AS total
                 FROM trees t
                 JOIN tree_status tst ON t.status_id = tst.id
+                WHERE {$active}
                 GROUP BY tst.id, tst.name
                 ORDER BY total DESC";
 
@@ -166,8 +233,10 @@ class Tree extends Model
      */
     public function countBySize(): array
     {
+        $active = $this->activeClause('');
         $sql = "SELECT COALESCE(NULLIF(TRIM(size), ''), 'Não informado') AS size_label, COUNT(*) AS total
                 FROM trees
+                WHERE {$active}
                 GROUP BY size_label
                 ORDER BY total DESC";
 
@@ -179,9 +248,10 @@ class Tree extends Model
      */
     public function countByMonth(): array
     {
+        $active = $this->activeClause('');
         $sql = "SELECT DATE_FORMAT(created_at, '%Y-%m') AS month, COUNT(*) AS total
                 FROM trees
-                WHERE created_at >= DATE_SUB(NOW(), INTERVAL 12 MONTH)
+                WHERE {$active} AND created_at >= DATE_SUB(NOW(), INTERVAL 12 MONTH)
                 GROUP BY month
                 ORDER BY month ASC";
 
@@ -193,6 +263,7 @@ class Tree extends Model
      */
     public function latest(int $limit = 6): array
     {
+        $active = $this->activeClause('t');
         $sql = "SELECT t.id, t.photo, t.created_at, t.address, t.size, t.latitude, t.longitude,
                     ts.name AS species_name, ts.scientific_name,
                     tst.name AS status_name,
@@ -201,6 +272,7 @@ class Tree extends Model
                 JOIN tree_species ts ON t.species_id = ts.id
                 JOIN tree_status tst ON t.status_id = tst.id
                 JOIN users u ON t.user_id = u.id
+                WHERE {$active}
                 ORDER BY t.created_at DESC
                 LIMIT :limit";
 
@@ -215,12 +287,52 @@ class Tree extends Model
      */
     public function countDistinctSpecies(): int
     {
-        $result = $this->fetchOne("SELECT COUNT(DISTINCT species_id) AS total FROM trees");
+        $active = $this->activeClause('');
+        $result = $this->fetchOne("SELECT COUNT(DISTINCT species_id) AS total FROM trees WHERE {$active}");
         return (int) ($result['total'] ?? 0);
     }
 
     /**
-     * Remove uma árvore e todos os registros dependentes de forma limpa
+     * Arquiva (soft-delete) uma árvore preservando foto e histórico para auditoria/restauração
+     * Caso o banco ainda não possua deleted_at, faz fallback para exclusão física
+     *
+     * @return array{soft_deleted: bool, photo: ?string}
+     */
+    public function softDelete(int $id, ?int $actorId = null): array
+    {
+        $tree = $this->findById($id);
+        if (!$tree) {
+            return ['soft_deleted' => false, 'photo' => null];
+        }
+
+        if ($this->hasSoftDelete()) {
+            $this->execute(
+                "UPDATE trees SET deleted_at = NOW(), deleted_by = :actor WHERE id = :id",
+                ['actor' => $actorId, 'id' => $id]
+            );
+            return ['soft_deleted' => true, 'photo' => null];
+        }
+
+        $photo = $this->deleteWithRelations($id);
+        return ['soft_deleted' => false, 'photo' => $photo];
+    }
+
+    /**
+     * Restaura uma árvore arquivada na lixeira (soft-delete)
+     */
+    public function restore(int $id): bool
+    {
+        if (!$this->hasSoftDelete()) {
+            return false;
+        }
+        return $this->execute(
+            "UPDATE trees SET deleted_at = NULL, deleted_by = NULL WHERE id = :id",
+            ['id' => $id]
+        );
+    }
+
+    /**
+     * Remove permanentemente uma árvore e todos os registros dependentes de forma limpa
      */
     public function deleteWithRelations(int $id): ?string
     {
@@ -231,6 +343,12 @@ class Tree extends Model
 
         $this->execute("DELETE FROM contributions_log WHERE tree_id = :id", ['id' => $id]);
         $this->execute("DELETE FROM tree_suggestions WHERE tree_id = :id", ['id' => $id]);
+
+        // Limpa também histórico fitossanitário se existir
+        if ((new TreeHistory())->isAvailable()) {
+            $this->execute("DELETE FROM tree_history WHERE tree_id = :id", ['id' => $id]);
+        }
+
         $this->execute("DELETE FROM trees WHERE id = :id", ['id' => $id]);
 
         return $tree['photo'] ?? null;
@@ -246,6 +364,11 @@ class Tree extends Model
         $conditions = [];
         $params = [];
 
+        // Sempre filtra árvores ativas quando soft-delete está disponível
+        if ($this->hasSoftDelete()) {
+            $conditions[] = 't.deleted_at IS NULL';
+        }
+
         if (!empty($filters['species_id'])) {
             $conditions[] = 't.species_id = :species_id';
             $params['species_id'] = (int) $filters['species_id'];
@@ -254,6 +377,11 @@ class Tree extends Model
         if (!empty($filters['status_id'])) {
             $conditions[] = 't.status_id = :status_id';
             $params['status_id'] = (int) $filters['status_id'];
+        }
+
+        // Filtro rápido de árvores prioritárias para gestão municipal (risco, queda, poda ou doente)
+        if (!empty($filters['risk_only'])) {
+            $conditions[] = "(LOWER(tst.name) LIKE '%risco%' OR LOWER(tst.name) LIKE '%queda%' OR LOWER(tst.name) LIKE '%poda%' OR LOWER(tst.name) LIKE '%doent%')";
         }
 
         if (!empty($filters['size'])) {

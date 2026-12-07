@@ -57,6 +57,17 @@ test.describe('Green Air — Fluxos Públicos e Cartografia', () => {
         await page.getByRole('button', { name: 'Satélite' }).click();
         await page.getByRole('button', { name: 'Atlas Claro' }).click();
 
+        // Testa novos controles v5.0: Mapa de Calor (Heatmap) e Filtro Risco / Poda
+        const heatBtn = page.getByRole('button', { name: 'Mapa de Calor' });
+        await heatBtn.click();
+        await expect(heatBtn).toHaveAttribute('aria-pressed', 'true');
+        await heatBtn.click();
+
+        const riskBtn = page.getByRole('button', { name: 'Risco / Poda' });
+        await riskBtn.click();
+        await expect(riskBtn).toHaveAttribute('aria-pressed', 'true');
+        await riskBtn.click();
+
         // Garante zero chamadas para domínios CARTO que exigem chave de API
         expect(forbiddenCartoRequests).toEqual([]);
         expect(pageErrors).toEqual([]);
@@ -113,5 +124,29 @@ test.describe('Green Air — Autenticação e Recuperação de Senha', () => {
         const res = await page.goto('./rota-que-nao-existe-teste-e2e');
         expect(res?.status()).toBe(404);
         await expect(page.locator('h1')).toContainText(/Página não encontrada/i);
+    });
+
+    test('Endpoints v5.0 de SEO (/sitemap.xml, /robots.txt), PWA (/manifest.webmanifest, /sw.js) e Clima (/api/clima) respondem corretamente', async ({ request }) => {
+        const sitemap = await request.get('./sitemap.xml');
+        expect(sitemap.status()).toBe(200);
+        expect(await sitemap.text()).toContain('<urlset');
+
+        const robots = await request.get('./robots.txt');
+        expect(robots.status()).toBe(200);
+        expect(await robots.text()).toContain('Sitemap:');
+
+        const manifest = await request.get('./manifest.webmanifest');
+        expect(manifest.status()).toBe(200);
+        const manifestJson = await manifest.json();
+        expect(manifestJson.short_name).toBe('Green Air');
+
+        const sw = await request.get('./sw.js');
+        expect(sw.status()).toBe(200);
+        expect(await sw.text()).toContain('CACHE_NAME');
+
+        const climate = await request.get('./api/clima');
+        expect(climate.status()).toBe(200);
+        const climateJson = await climate.json();
+        expect(climateJson.success).toBe(true);
     });
 });

@@ -171,7 +171,7 @@ $hasFilters = !empty($filters['q']) || !empty($filters['species_id']) || !empty(
                 <a href="<?= url('arvore/' . $tree['id']) ?>"
                    class="plate-card group flex flex-col overflow-hidden rounded-2xl">
                     <div class="relative aspect-[16/11] overflow-hidden bg-linen">
-                        <img src="<?= url('uploads/trees/' . $tree['photo']) ?>"
+                        <img src="<?= e(tree_thumb_url((string) $tree['photo'])) ?>"
                              alt="<?= e($tree['species_name']) ?>"
                              loading="lazy"
                              class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]">

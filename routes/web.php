@@ -1,6 +1,6 @@
 <?php
 /**
- * Mapa de Rotas Web e API JSON — Green Air v4.0
+ * Mapa de Rotas Web e API JSON — Green Air v5.0
  * Rotas de mutação (POST/PUT/PATCH/DELETE) recebem CsrfMiddleware automaticamente pelo Router
  *
  * @var \GreenAir\Core\Router $router
@@ -15,12 +15,25 @@ use GreenAir\Controllers\DashboardController;
 use GreenAir\Controllers\TreeCrudController;
 use GreenAir\Controllers\NotificationController;
 use GreenAir\Controllers\CommunityController;
+use GreenAir\Controllers\ClimateController;
+use GreenAir\Controllers\SpeciesAiController;
+use GreenAir\Controllers\SeoController;
+use GreenAir\Controllers\PwaController;
 use GreenAir\Controllers\Admin\AdminDashboardController;
 use GreenAir\Controllers\Admin\AdminUsersController;
 use GreenAir\Controllers\Admin\AdminSuggestionsController;
 use GreenAir\Controllers\Admin\AdminTreesController;
 use GreenAir\Controllers\Admin\AdminSpeciesController;
 use GreenAir\Controllers\Admin\AdminStatusController;
+use GreenAir\Controllers\Admin\AdminAuditController;
+
+// ============================================================
+// SEO Territorial & PWA (Modo Campo Offline-First)
+// ============================================================
+$router->get('/sitemap.xml', [SeoController::class, 'sitemap']);
+$router->get('/robots.txt', [SeoController::class, 'robots']);
+$router->get('/manifest.webmanifest', [PwaController::class, 'manifest']);
+$router->get('/sw.js', [PwaController::class, 'serviceWorker']);
 
 // ============================================================
 // Rotas Públicas — Editorial, Mapa, Catálogo, Dados Abertos
@@ -35,10 +48,11 @@ $router->get('/arvore/{id}', [TreeController::class, 'show']);
 $router->get('/estatisticas', [PublicController::class, 'dashboard']);
 $router->get('/ranking', [DashboardController::class, 'ranking']);
 
-// API Pública de Dados Abertos (JSON, CSV, GeoJSON)
+// API Pública de Dados Abertos (JSON, CSV, GeoJSON, Clima/AQI)
 $router->get('/api/mapa/arvores', [MapController::class, 'apiTrees']);
 $router->get('/api/arvores/export', [MapController::class, 'export']);
 $router->get('/api/estatisticas', [PublicController::class, 'apiStats']);
+$router->get('/api/clima', [ClimateController::class, 'current']);
 
 // ============================================================
 // Autenticação & Recuperação de Senha (SMTP)
@@ -63,15 +77,18 @@ $router->group(['middleware' => ['auth']], function ($router) {
     $router->get('/perfil', [DashboardController::class, 'profileForm']);
     $router->post('/perfil', [DashboardController::class, 'updateProfile']);
 
-    // Estúdio de Árvores (CRUD)
+    // Estúdio de Árvores (CRUD + Sync Offline PWA)
     $router->get('/cadastrar-arvore', [TreeCrudController::class, 'create']);
     $router->post('/cadastrar-arvore', [TreeCrudController::class, 'store']);
     $router->get('/editar-arvore/{id}', [TreeCrudController::class, 'edit']);
     $router->post('/editar-arvore/{id}', [TreeCrudController::class, 'update']);
     $router->post('/excluir-arvore/{id}', [TreeCrudController::class, 'destroy']);
 
-    // Sugestão colaborativa de atualização em árvore existente (API AJAX)
-    $router->post('/api/arvore/{id}/sugestao', [TreeController::class, 'storeSuggestion']);
+    // Identificação Assistida de Espécies por Foto (IA — Pl@ntNet / Gemini Vision)
+    $router->post('/api/especies/identificar', [SpeciesAiController::class, 'identify'], ['rate:species_ai,15,3600,user']);
+
+    // Sugestão colaborativa de atualização em árvore existente (API AJAX + RateLimitMiddleware)
+    $router->post('/api/arvore/{id}/sugestao', [TreeController::class, 'storeSuggestion'], ['rate:tree_suggestion,10,3600,user']);
 
     // Gamificação & Conquistas
     $router->get('/badges', [DashboardController::class, 'badges']);
@@ -105,9 +122,11 @@ $router->group(['prefix' => '/admin', 'middleware' => ['auth', 'admin']], functi
     $router->post('/sugestoes/{id}/status', [AdminSuggestionsController::class, 'updateStatus']);
     $router->post('/atualizacoes/{id}/revisar', [AdminSuggestionsController::class, 'reviewTreeUpdate']);
 
-    // Árvores
+    // Árvores (Ativas, Lixeira Soft-Delete, Restauração e Exclusão Definitiva)
     $router->get('/arvores', [AdminTreesController::class, 'index']);
     $router->post('/arvores/{id}/excluir', [AdminTreesController::class, 'delete']);
+    $router->post('/arvores/{id}/restaurar', [AdminTreesController::class, 'restore']);
+    $router->post('/arvores/{id}/excluir-definitivo', [AdminTreesController::class, 'forceDelete']);
 
     // Espécies Botânicas
     $router->get('/especies', [AdminSpeciesController::class, 'index']);
@@ -120,4 +139,7 @@ $router->group(['prefix' => '/admin', 'middleware' => ['auth', 'admin']], functi
     $router->post('/status', [AdminStatusController::class, 'store']);
     $router->post('/status/{id}/editar', [AdminStatusController::class, 'update']);
     $router->post('/status/{id}/excluir', [AdminStatusController::class, 'delete']);
+
+    // Trilha de Auditoria
+    $router->get('/auditoria', [AdminAuditController::class, 'index']);
 });

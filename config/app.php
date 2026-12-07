@@ -48,10 +48,12 @@ define('SESSION_LIFETIME', 7200); // 2 horas
 define('SESSION_NAME', 'GREENAIR_SID');
 
 // ============================================================
-// APIs externas
+// APIs externas (Clima + Identificação Botânica Assistida por IA)
 // ============================================================
 define('OPENWEATHER_API_KEY', env('OPENWEATHER_API_KEY', ''));
 define('OPENWEATHER_CITY', env('OPENWEATHER_CITY', 'São Paulo'));
+define('PLANTNET_API_KEY', env('PLANTNET_API_KEY', ''));
+define('GEMINI_API_KEY', env('GEMINI_API_KEY', ''));
 
 // ============================================================
 // Cache
@@ -112,6 +114,25 @@ function url(string $path = ''): string
 function asset(string $path): string
 {
     return BASE_URL . 'assets/build/' . ltrim($path, '/');
+}
+
+/**
+ * Retorna a URL otimizada do thumbnail WebP (400px) de uma árvore,
+ * com fallback automático para a fotografia original caso o thumbnail ainda não exista
+ */
+function tree_thumb_url(string $filename): string
+{
+    $safe = basename($filename);
+    if ($safe === '') {
+        return url('uploads/trees/');
+    }
+    $stem = pathinfo($safe, PATHINFO_FILENAME);
+    foreach (['webp', 'jpg'] as $ext) {
+        if (is_file(UPLOAD_TREES . '/thumbs/' . $stem . '.' . $ext)) {
+            return url('uploads/trees/thumbs/' . $stem . '.' . $ext);
+        }
+    }
+    return url('uploads/trees/' . $safe);
 }
 
 /**

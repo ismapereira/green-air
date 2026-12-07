@@ -13,10 +13,14 @@ import {
     TreePine,
     UploadCloud,
     AlertCircle,
+    WifiOff,
+    Wand2,
 } from 'lucide-react';
 import type { SpeciesOption, StatusOption, TreeFormInitial } from '../types';
-import { geocodeAddress, getCsrfToken, reverseGeocode } from '../lib/api';
+import { appUrl, emitToast, geocodeAddress, getCsrfToken, reverseGeocode } from '../lib/api';
 import { createMapTileLayer } from '../lib/mapTiles';
+import { extractExifGps } from '../lib/exif';
+import { enqueueOfflineTree } from '../lib/offlineQueue';
 
 interface TreeFormIslandProps {
     mode: 'create' | 'edit';
@@ -80,14 +84,46 @@ export default function TreeFormIsland({
     >([]);
     const [searchingPlace, setSearchingPlace] = useState(false);
 
-    // Upload e compressão de foto
+    // Upload, EXIF GPS e compressão de foto
     const [previewUrl, setPreviewUrl] = useState<string | null>(initial.photo_url || null);
     const [compressing, setCompressing] = useState(false);
     const [compressionInfo, setCompressionInfo] = useState<{ before: string; after: string } | null>(
         null
     );
+    const [exifGpsApplied, setExifGpsApplied] = useState(false);
+    const [compressedPhotoFile, setCompressedPhotoFile] = useState<File | null>(null);
+
+    // Identificação assistida de espécies via IA (Pl@ntNet / Gemini Vision)
+    const [aiLoading, setAiLoading] = useState(false);
+    const [aiMessage, setAiMessage] = useState<string | null>(null);
+    const [aiSuggestions, setAiSuggestions] = useState<
+        Array<{
+            common_name: string;
+            scientific_name: string;
+            confidence: number;
+            local_species_id: number | null;
+            local_species_name: string | null;
+        }>
+    >([]);
+
+    // Modo Campo Offline (PWA)
+    const [isOffline, setIsOffline] = useState<boolean>(
+        typeof navigator !== 'undefined' ? !navigator.onLine : false
+    );
+
     const [clientError, setClientError] = useState<string | null>(null);
     const [submitting, setSubmitting] = useState(false);
+
+    useEffect(() => {
+        const onOnline = () => setIsOffline(false);
+        const onOffline = () => setIsOffline(true);
+        window.addEventListener('online', onOnline);
+        window.addEventListener('offline', onOffline);
+        return () => {
+            window.removeEventListener('online', onOnline);
+            window.removeEventListener('offline', onOffline);
+        };
+    }, []);
 
     const unknownSpecies = useMemo(
         () => species.find((sp) => sp.name.toLowerCase().includes('não identificada')),
@@ -240,13 +276,25 @@ export default function TreeFormIsland({
         }
     };
 
-    // Compressão client-side corrigida (gera arquivo .jpg válido e preview imediato)
+    // Extração EXIF GPS (antes da compressão) + compressão client-side (gera .jpg limpo)
     const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (!file) return;
 
         setClientError(null);
+        setExifGpsApplied(false);
+        setAiSuggestions([]);
+        setAiMessage(null);
         setCompressing(true);
+
+        // Lê coordenadas GPS embutidas no EXIF da foto original (útil em campo offline)
+        extractExifGps(file).then((gps) => {
+            if (gps) {
+                placePin(gps.latitude, gps.longitude, 18, !isOffline);
+                setExifGpsApplied(true);
+                emitToast('info', 'Coordenadas GPS extraídas automaticamente da foto!');
+            }
+        });
 
         const beforeLabel =
             file.size >= 1024 * 1024
@@ -295,6 +343,7 @@ export default function TreeFormIsland({
                         if (fileInputRef.current) {
                             fileInputRef.current.files = dt.files;
                         }
+                        setCompressedPhotoFile(compressedFile);
 
                         setCompressionInfo({
                             before: beforeLabel,
@@ -315,7 +364,57 @@ export default function TreeFormIsland({
         reader.readAsDataURL(file);
     };
 
-    const handleFormSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    // Solicita sugestão de espécie botânica por IA (Pl@ntNet / Gemini Vision)
+    const handleIdentifySpecies = async () => {
+        const photoToAnalyze = compressedPhotoFile || fileInputRef.current?.files?.[0];
+        if (!photoToAnalyze) {
+            setAiMessage('Selecione primeiro uma fotografia nítida da árvore.');
+            return;
+        }
+        if (isOffline) {
+            setAiMessage('A identificação por IA exige conexão com a internet.');
+            return;
+        }
+
+        setAiLoading(true);
+        setAiMessage(null);
+        setAiSuggestions([]);
+
+        try {
+            const fd = new FormData();
+            fd.append('_csrf', getCsrfToken());
+            fd.append('photo', photoToAnalyze, photoToAnalyze.name || 'arvore.jpg');
+
+            const res = await fetch(appUrl('api/especies/identificar'), {
+                method: 'POST',
+                headers: {
+                    Accept: 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRF-TOKEN': getCsrfToken(),
+                },
+                credentials: 'same-origin',
+                body: fd,
+            });
+
+            const json = await res.json();
+            if (!res.ok || !json.success) {
+                setAiMessage(json.message || 'Não foi possível consultar a identificação botânica.');
+                return;
+            }
+
+            if (Array.isArray(json.suggestions) && json.suggestions.length > 0) {
+                setAiSuggestions(json.suggestions);
+            } else {
+                setAiMessage(json.message || 'Nenhuma espécie reconhecida nesta foto.');
+            }
+        } catch {
+            setAiMessage('Erro de conexão ao consultar o serviço de identificação.');
+        } finally {
+            setAiLoading(false);
+        }
+    };
+
+    const handleFormSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         setClientError(null);
         if (!lat || !lng) {
             e.preventDefault();
@@ -332,11 +431,54 @@ export default function TreeFormIsland({
             setClientError('Selecione o estado de conservação da árvore.');
             return;
         }
-        if (mode === 'create' && (!fileInputRef.current?.files?.length)) {
+        if (mode === 'create' && !fileInputRef.current?.files?.length && !compressedPhotoFile) {
             e.preventDefault();
             setClientError('Envie uma fotografia nítida da árvore.');
             return;
         }
+
+        // Modo Campo Offline: guarda na fila IndexedDB para sincronização automática
+        if (mode === 'create' && isOffline) {
+            e.preventDefault();
+            const photoBlob = compressedPhotoFile || fileInputRef.current?.files?.[0];
+            if (!photoBlob) return;
+
+            setSubmitting(true);
+            try {
+                await enqueueOfflineTree({
+                    species_id: speciesId,
+                    speciesLabel: selectedSpeciesObj?.name || 'Árvore',
+                    status_id: statusId,
+                    latitude: lat,
+                    longitude: lng,
+                    address,
+                    size,
+                    age_approx: ageApprox,
+                    observations,
+                    photoBlob,
+                    photoName: photoBlob.name || 'arvore-campo.jpg',
+                });
+
+                emitToast(
+                    'success',
+                    'Árvore salva na fila offline! Será publicada automaticamente assim que a internet voltar.'
+                );
+
+                // Limpa foto e observações para agilizar próxima captura em campo
+                setPreviewUrl(null);
+                setCompressedPhotoFile(null);
+                setCompressionInfo(null);
+                setObservations('');
+                setExifGpsApplied(false);
+                if (fileInputRef.current) fileInputRef.current.value = '';
+            } catch {
+                setClientError('Não foi possível salvar no armazenamento offline deste navegador.');
+            } finally {
+                setSubmitting(false);
+            }
+            return;
+        }
+
         setSubmitting(true);
     };
 
@@ -354,6 +496,18 @@ export default function TreeFormIsland({
             <input type="hidden" name="species_id" value={speciesId} />
             <input type="hidden" name="status_id" value={statusId} />
             <input type="hidden" name="size" value={size} />
+
+            {isOffline && mode === 'create' && (
+                <div className="flex items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3.5 text-sm text-amber-900">
+                    <WifiOff className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
+                    <div>
+                        <p className="font-semibold">Modo Campo Offline ativo</p>
+                        <p className="mt-0.5 text-xs text-amber-800">
+                            Você está sem internet. Ao salvar, a árvore e a fotografia ficam protegidas no seu aparelho (IndexedDB) e sincronizam automaticamente quando o sinal voltar.
+                        </p>
+                    </div>
+                </div>
+            )}
 
             {(generalError || clientError) && (
                 <div className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3.5 text-sm text-red-800">
@@ -567,6 +721,85 @@ export default function TreeFormIsland({
                                 Otimizando fotografia para envio rápido...
                             </p>
                         )}
+                        {exifGpsApplied && (
+                            <p className="mt-2.5 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
+                                <MapPin className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
+                                Coordenadas GPS extraídas automaticamente do EXIF da foto! (Metadados privados serão removidos no envio.)
+                            </p>
+                        )}
+                        {(compressedPhotoFile || fileInputRef.current?.files?.length) && !compressing ? (
+                            <div className="mt-3 space-y-2.5">
+                                <button
+                                    type="button"
+                                    onClick={handleIdentifySpecies}
+                                    disabled={aiLoading || isOffline}
+                                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-canopy-200 bg-canopy-50 px-3.5 py-2.5 text-xs font-semibold text-canopy-900 transition-colors hover:bg-canopy-100 disabled:opacity-50"
+                                >
+                                    {aiLoading ? (
+                                        <>
+                                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                            Analisando características botânicas...
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Wand2 className="h-3.5 w-3.5 text-canopy-700" />
+                                            Sugerir espécie pela foto (IA)
+                                        </>
+                                    )}
+                                </button>
+
+                                {aiMessage && (
+                                    <p className="rounded-xl border border-stone-line bg-canvas px-3 py-2 text-xs text-ink-600">
+                                        {aiMessage}
+                                    </p>
+                                )}
+
+                                {aiSuggestions.length > 0 && (
+                                    <div className="space-y-1.5 rounded-xl border border-canopy-200 bg-canvas p-3">
+                                        <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-canopy-700">
+                                            Sugestões Botânicas (clique para aplicar)
+                                        </p>
+                                        {aiSuggestions.map((item, idx) => (
+                                            <button
+                                                key={idx}
+                                                type="button"
+                                                onClick={() => {
+                                                    if (item.local_species_id) {
+                                                        setSpeciesId(String(item.local_species_id));
+                                                        setSpeciesSearch('');
+                                                        emitToast(
+                                                            'success',
+                                                            `Espécie "${item.local_species_name}" selecionada!`
+                                                        );
+                                                    } else {
+                                                        setSpeciesSearch(item.common_name || item.scientific_name);
+                                                        emitToast(
+                                                            'info',
+                                                            'Espécie filtrada na lista. Se não existir, use "Não sei a espécie" e cite nas observações.'
+                                                        );
+                                                    }
+                                                }}
+                                                className="flex w-full items-center justify-between gap-2 rounded-lg border border-stone-line bg-surface px-3 py-2 text-left transition-colors hover:border-canopy-400 hover:bg-canopy-50/50"
+                                            >
+                                                <div className="min-w-0">
+                                                    <p className="truncate text-xs font-semibold text-ink-950">
+                                                        {item.local_species_name || item.common_name}
+                                                    </p>
+                                                    {item.scientific_name && (
+                                                        <p className="truncate font-display text-[11px] italic text-ink-500">
+                                                            {item.scientific_name}
+                                                        </p>
+                                                    )}
+                                                </div>
+                                                <span className="shrink-0 rounded-full bg-canopy-100 px-2 py-0.5 font-mono text-[10px] font-bold text-canopy-900">
+                                                    {item.confidence}%
+                                                </span>
+                                            </button>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        ) : null}
                         {errors.photo && (
                             <p className="mt-2 text-xs font-semibold text-status-risk">
                                 {errors.photo}
@@ -814,10 +1047,17 @@ export default function TreeFormIsland({
                                     Salvando ficha botânica...
                                 </>
                             ) : mode === 'create' ? (
-                                <>
-                                    <TreePine className="h-4.5 w-4.5" />
-                                    Publicar árvore no atlas
-                                </>
+                                isOffline ? (
+                                    <>
+                                        <WifiOff className="h-4.5 w-4.5" />
+                                        Salvar na fila offline (sincronizar depois)
+                                    </>
+                                ) : (
+                                    <>
+                                        <TreePine className="h-4.5 w-4.5" />
+                                        Publicar árvore no atlas
+                                    </>
+                                )
                             ) : (
                                 <>
                                     <Check className="h-4.5 w-4.5" />

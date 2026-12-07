@@ -5,11 +5,14 @@ import {
     Code2,
     Copy,
     Download,
+    Droplets,
     HeartPulse,
     Sun,
+    Thermometer,
     Wind,
 } from 'lucide-react';
-import type { AnalyticsProps } from '../types';
+import type { AnalyticsProps, ClimateSnapshot } from '../types';
+import { apiFetch } from '../lib/api';
 
 const BOTANICAL_PALETTE = [
     '#143627',
@@ -52,6 +55,20 @@ export default function AnalyticsIsland({
 
     const [speciesView, setSpeciesView] = useState<'doughnut' | 'bar'>('bar');
     const [copiedApi, setCopiedApi] = useState(false);
+    const [climate, setClimate] = useState<ClimateSnapshot | null>(null);
+
+    // Carrega monitoramento climático e qualidade do ar (OpenWeather / Open-Meteo) sem bloquear gráficos
+    useEffect(() => {
+        apiFetch<{ success: boolean; data: ClimateSnapshot }>('api/clima')
+            .then((res) => {
+                if (res.success && res.data?.available) {
+                    setClimate(res.data);
+                }
+            })
+            .catch(() => {
+                // Opcional: falha silenciosa se sem acesso externo
+            });
+    }, []);
 
     // Gráfico de Espécies (alternável entre Barras e Rosca)
     useEffect(() => {
@@ -279,6 +296,75 @@ export default function AnalyticsIsland({
 
     return (
         <div className="space-y-8">
+            {/* Monitor Climático & Qualidade do Ar (OpenWeather / Open-Meteo) */}
+            {climate && climate.temperature_c !== null && (
+                <div className="plate-card rounded-2xl border-l-4 p-5 sm:p-6" style={{ borderLeftColor: climate.aqi_color }}>
+                    <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
+                        <div>
+                            <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-canopy-700">
+                                    Monitor Microclimático · {climate.city}
+                                </span>
+                                <span className="rounded-full bg-linen px-2 py-0.5 font-mono text-[10px] text-ink-500">
+                                    via {climate.provider} · {climate.updated_at}
+                                </span>
+                            </div>
+                            <p className="mt-1 text-sm text-ink-600">
+                                {climate.description} — contexto térmico e de poluentes atmosféricos cruzado com o inventário arbóreo local.
+                            </p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-4 sm:gap-6">
+                            <div className="flex items-center gap-2">
+                                <Thermometer className="h-5 w-5 text-terracotta-600" />
+                                <div>
+                                    <p className="font-mono text-xl font-semibold text-ink-950 tabular-nums">
+                                        {climate.temperature_c.toFixed(1)}°C
+                                    </p>
+                                    {climate.feels_like_c !== null && (
+                                        <p className="text-[11px] text-ink-400">
+                                            Sensação {climate.feels_like_c.toFixed(1)}°C
+                                        </p>
+                                    )}
+                                </div>
+                            </div>
+
+                            {climate.humidity !== null && (
+                                <div className="flex items-center gap-2">
+                                    <Droplets className="h-4.5 w-4.5 text-canopy-700" />
+                                    <div>
+                                        <p className="font-mono text-base font-semibold text-ink-900 tabular-nums">
+                                            {climate.humidity}%
+                                        </p>
+                                        <p className="text-[11px] text-ink-400">Umidade</p>
+                                    </div>
+                                </div>
+                            )}
+
+                            <div className="rounded-xl border border-stone-line bg-canvas px-3.5 py-2">
+                                <p className="text-[10px] font-bold uppercase tracking-wider text-ink-400">
+                                    Qualidade do Ar (AQI)
+                                </p>
+                                <div className="mt-0.5 flex items-center gap-2">
+                                    <span
+                                        className="h-2.5 w-2.5 rounded-full"
+                                        style={{ backgroundColor: climate.aqi_color }}
+                                    />
+                                    <span className="text-sm font-semibold text-ink-950">
+                                        {climate.aqi_label}
+                                    </span>
+                                    {climate.pm25 !== null && (
+                                        <span className="font-mono text-[11px] text-ink-500">
+                                            · PM2.5 {climate.pm25} µg/m³
+                                        </span>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
+
             {/* Estimativa de Impacto Ecológico */}
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                 <div className="plate-card rounded-2xl p-6">

@@ -63,6 +63,7 @@ class MapController extends Controller
                 'user_name'       => $tree['user_name'],
                 'created_at'      => date('d/m/Y', strtotime((string) $tree['created_at'])),
                 'photo_url'       => url('uploads/trees/' . $tree['photo']),
+                'thumb_url'       => tree_thumb_url((string) $tree['photo']),
                 'detail_url'      => url('arvore/' . $tree['id']),
             ];
         }, $trees);
@@ -127,6 +128,12 @@ class MapController extends Controller
         $q = trim((string) $request->query('q', ''));
         if ($q !== '') {
             $filters['q'] = mb_substr($q, 0, 120);
+        }
+
+        // Filtro rápido para gestão municipal: árvores em risco, queda, poda ou doentes
+        $riskOnly = (string) $request->query('risk_only', '');
+        if ($riskOnly === '1' || strtolower($riskOnly) === 'true') {
+            $filters['risk_only'] = true;
         }
 
         // Filtro de Viewport Bounding Box: bounds=south,west,north,east

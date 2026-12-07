@@ -51,12 +51,46 @@ $toastProps = [
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Green Air — Atlas colaborativo open-source de georreferenciamento, inventário e preservação de árvores urbanas.">
+    <?php
+    $resolvedTitle = (string) ($pageTitle ?? 'Green Air — Atlas de Árvores Urbanas');
+    $resolvedDesc  = (string) ($metaDescription ?? 'Green Air — Atlas colaborativo open-source de georreferenciamento, inventário e preservação de árvores urbanas.');
+    $resolvedUrl   = (string) ($canonicalUrl ?? url(ltrim(current_path(), '/')));
+    $resolvedType  = (string) ($ogType ?? 'website');
+    $resolvedImg   = !empty($ogImage) ? (string) $ogImage : null;
+    ?>
+    <meta name="description" content="<?= e($resolvedDesc) ?>">
     <meta name="base-url" content="<?= e(BASE_URL) ?>">
     <meta name="csrf-token" content="<?= e($csrfToken ?? '') ?>">
     <meta name="theme-color" content="#143627">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Green Air">
 
-    <title><?= e($pageTitle ?? 'Green Air — Atlas de Árvores Urbanas') ?></title>
+    <!-- Canonical & Open Graph / Social Cards -->
+    <link rel="canonical" href="<?= e($resolvedUrl) ?>">
+    <meta property="og:site_name" content="Green Air">
+    <meta property="og:locale" content="pt_BR">
+    <meta property="og:type" content="<?= e($resolvedType) ?>">
+    <meta property="og:title" content="<?= e($resolvedTitle) ?>">
+    <meta property="og:description" content="<?= e($resolvedDesc) ?>">
+    <meta property="og:url" content="<?= e($resolvedUrl) ?>">
+    <?php if ($resolvedImg): ?>
+        <meta property="og:image" content="<?= e($resolvedImg) ?>">
+        <meta name="twitter:card" content="summary_large_image">
+        <meta name="twitter:image" content="<?= e($resolvedImg) ?>">
+    <?php else: ?>
+        <meta name="twitter:card" content="summary">
+    <?php endif; ?>
+    <meta name="twitter:title" content="<?= e($resolvedTitle) ?>">
+    <meta name="twitter:description" content="<?= e($resolvedDesc) ?>">
+
+    <!-- Manifest PWA (dinâmico compatível com subdiretórios) -->
+    <link rel="manifest" href="<?= url('manifest.webmanifest') ?>">
+
+    <title><?= e($resolvedTitle) ?></title>
+
+    <?php if (!empty($jsonLd) && is_array($jsonLd)): ?>
+        <script type="application/ld+json"><?= json_encode($jsonLd, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
+    <?php endif; ?>
 
     <!-- Favicon vetorial botânico (sem emoji) -->
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23143627'/%3E%3Cpath d='M16 25v-5m0 0c-4 0-6.5-2.6-6.5-6C9.5 10.6 12.2 7.5 16 6.5c3.8 1 6.5 4.1 6.5 7.5 0 3.4-2.5 6-6.5 6Z' fill='none' stroke='%23EEF6F1' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">

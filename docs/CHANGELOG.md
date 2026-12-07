@@ -4,6 +4,24 @@ Todas as mudanças notáveis do projeto são documentadas neste arquivo.
 
 O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [5.0.0] — 2026-12-06
+
+### Evolução Completa — Modo Campo PWA, EXIF/WebP, IA Botânica, Heatmap, Prontuário, Clima/AQI, Auditoria e CI
+
+#### Adicionado
+- **Rate Limiting Atômico + Middleware + GC:** `RateLimitService::attempt()` com bloqueio exclusivo `flock()` contra *race conditions*, coleta de lixo probabilística `purgeExpired()` e `RateLimitMiddleware` parametrizável no `Router` (`rate:<bucket>,<max>,<window>[,ip|user]`).
+- **EXIF GPS Client-Side + Sanitização EXIF + Thumbnails WebP (`400px`):** leitor binário zero-dependências em `resources/ts/lib/exif.ts` extrai GPS de fotos JPEG antes da compressão; `UploadService` corrige orientação EXIF, reencoda via PHP GD (eliminando 100% dos metadados privados) e gera thumbnails WebP em `uploads/trees/thumbs/` servidos via helper `tree_thumb_url()`.
+- **Modo Campo PWA Offline-First:** rotas dinâmicas `/manifest.webmanifest` e `/sw.js` (`PwaController`) compatíveis com subdiretórios XAMPP, fila offline persistente em IndexedDB (`resources/ts/lib/offlineQueue.ts`), captura offline no `TreeFormIsland` e badge de sincronização automática/manual na `NavbarIsland`.
+- **Identificação Assistida de Espécies por Foto (IA):** `SpeciesIdentificationService` + `SpeciesAiController` (`POST /api/especies/identificar`, com rate limit 15/h) suportando **Pl@ntNet API** (`PLANTNET_API_KEY`) e **Gemini Vision** (`GEMINI_API_KEY`) com pareamento inteligente ao catálogo interno `tree_species`.
+- **Mapa de Calor (*Heatmap*) e Filtro Rápido Risco/Poda:** camada nativa Canvas `resources/ts/lib/heatmapLayer.ts` (zero dependências CJS legadas) e toggle **Risco / Poda** (`?risk_only=1`) no `MapExplorerIsland` e `Tree::forMap()`.
+- **Prontuário Fitossanitário & Fotos Comparativas:** tabela aditiva `tree_history` + `TreeHistory` model + linha do tempo interativa em `TreeDetailIsland` com Lightbox para fotos históricas e preservação de fotos anteriores ao atualizar fichas.
+- **Soft-Delete, Lixeira e Trilha de Auditoria:** colunas aditivas `trees.deleted_at` / `deleted_by`, tabela `audit_logs`, `AuditService`, tela `/admin/auditoria` (`AdminAuditController`), abas **Ativas / Lixeira** em `/admin/arvores` com **Restaurar** e **Excluir definitivamente**, e runner idempotente `php database/migrate.php` (`database/migrations/2026_12_06_v5_evolution.sql`).
+- **SEO Territorial & Open Graph:** `SeoController` (`/sitemap.xml` dinâmico e `/robots.txt`) + meta tags Open Graph, Twitter `summary_large_image`, canonical e JSON-LD `Place`/`GeoCoordinates` em cada `/arvore/{id}`.
+- **Integração Climática & Qualidade do Ar (AQI):** `ClimateService` + `GET /api/clima` ativando `OPENWEATHER_API_KEY` com fallback automático gratuito **Open-Meteo** (cache 10 min), exibido no painel `/estatisticas` e na barra do `/mapa`.
+- **Pipeline CI no GitHub Actions (`.github/workflows/ci.yml`):** executa `php -l`, `php tests/run.php`, `npm run typecheck`, `npm run build` e descoberta Playwright E2E a cada push/PR.
+
+---
+
 ## [4.2.0] — 2026-12-06
 
 ### Rate Limiting Anti-Abuso, Testes E2E Playwright e Documentação de Testes

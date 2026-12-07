@@ -150,29 +150,31 @@ class User extends Model
     }
 
     /**
-     * Conta as árvores de um usuário
+     * Conta as árvores ativas de um usuário
      */
     public function countTrees(int $userId): int
     {
+        $active = (new Tree())->activeClause('');
         $result = $this->fetchOne(
-            "SELECT COUNT(*) AS total FROM trees WHERE user_id = :id",
+            "SELECT COUNT(*) AS total FROM trees WHERE user_id = :id AND {$active}",
             ['id' => $userId]
         );
         return (int) ($result['total'] ?? 0);
     }
 
     /**
-     * Retorna árvores de um usuário com paginação
+     * Retorna árvores ativas de um usuário com paginação
      */
     public function getUserTrees(int $userId, int $limit = 20, int $offset = 0): array
     {
+        $active = (new Tree())->activeClause('t');
         $sql = "SELECT t.*, 
                     ts.name AS species_name, 
                     tst.name AS status_name
                 FROM trees t
                 JOIN tree_species ts ON t.species_id = ts.id
                 JOIN tree_status tst ON t.status_id = tst.id
-                WHERE t.user_id = :user_id
+                WHERE t.user_id = :user_id AND {$active}
                 ORDER BY t.created_at DESC
                 LIMIT :limit OFFSET :offset";
         $stmt = $this->db->prepare($sql);

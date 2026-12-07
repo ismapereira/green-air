@@ -6,6 +6,7 @@
  * @var bool       $isOwner
  * @var bool       $canEdit
  * @var array      $suggestions
+ * @var array      $history
  * @var array|null $currentUser
  */
 
@@ -26,6 +27,17 @@ $detailIslandProps = [
         'status'     => (string) $s['status'],
         'created_at' => date('d/m/Y H:i', strtotime((string) $s['created_at'])),
     ], $suggestions ?? []),
+    'history'            => array_map(static fn($h) => [
+        'id'                   => (int) ($h['id'] ?? 0),
+        'event_type'           => (string) ($h['event_type'] ?? 'updated'),
+        'user_name'            => $h['user_name'] ?? null,
+        'previous_status_name' => $h['previous_status_name'] ?? null,
+        'new_status_name'      => $h['new_status_name'] ?? null,
+        'notes'                => $h['notes'] ?? null,
+        'photo_url'            => !empty($h['photo']) ? url('uploads/trees/' . $h['photo']) : null,
+        'thumb_url'            => !empty($h['photo']) ? tree_thumb_url((string) $h['photo']) : null,
+        'created_at'           => date('d/m/Y H:i', strtotime((string) ($h['created_at'] ?? 'now'))),
+    ], $history ?? []),
 ];
 ?>
 

@@ -1,4 +1,4 @@
-# Green Air v4.2 — Atlas Colaborativo de Árvores Urbanas
+# Green Air v5.0 — Atlas Colaborativo de Árvores Urbanas
 
 <div align="center">
 
@@ -18,20 +18,20 @@ Green Air conecta cidadãos, pesquisadores e gestores públicos para mapear, ide
 
 ### Núcleo Público & Dados Abertos
 - **Homepage Editorial ("Herbário Contemporâneo"):** apresentação do acervo vivo, barra de telemetria animada e espécimes recém-catalogados.
-- **Mapa Interativo Avançado (`/mapa`):** marcadores coloridos por estado de conservação, camadas 100% gratuitas sem chave de API (**Atlas Claro OSM Editorial**, **Cartográfico Esri** e **Satélite Esri**), busca de árvores e endereços (Nominatim), filtro espacial por **Viewport Bounding Box ("Buscar nesta área")**, localização GPS, painel lateral/mobile recolhível e prévia rápida do espécime.
-- **Catálogo Botânico (`/arvores`):** galeria pesquisável, filtrável por espécie, status e porte, ordenável e paginada.
-- **Ficha Botânica (`/arvore/{id}`):** código editorial (`#GA-0001`), fotografia com Lightbox em tela cheia, mini-mapa interativo com botão de rotas e cópia de coordenadas, além de **Sugestões Colaborativas de Atualização** (`tree_suggestions`).
-- **Estatísticas & Dados Abertos (`/estatisticas`):** gráficos Chart.js interativos, estimativas de sequestro de CO₂, cobertura de sombra e taxa de saúde arbórea, com download direto em **CSV (UTF-8)** e **GeoJSON (RFC 7946)**.
+- **Mapa Interativo Avançado (`/mapa`):** marcadores coloridos por estado de conservação, camadas 100% gratuitas sem chave de API (**Atlas Claro OSM Editorial**, **Cartográfico Esri** e **Satélite Esri**), camada nativa de **Mapa de Calor (*Heatmap*)**, filtro rápido **Risco / Poda** para gestão municipal, busca de árvores e endereços (Nominatim), filtro espacial por **Viewport Bounding Box ("Buscar nesta área")**, pílula de **Clima & Qualidade do Ar**, localização GPS, painel lateral/mobile recolhível e prévia rápida do espécime.
+- **Catálogo Botânico (`/arvores`):** galeria pesquisável, filtrável por espécie, status e porte, ordenável e paginada com **thumbnails WebP (`400px`)** de carregamento leve.
+- **Ficha Botânica (`/arvore/{id}`):** código editorial (`#GA-0001`), fotografia com Lightbox em tela cheia, **Prontuário Fitossanitário** (linha do tempo de status + fotos comparativas), mini-mapa interativo com botão de rotas e cópia de coordenadas, **Sugestões Colaborativas de Atualização** (`tree_suggestions`) e metadados ricos **Open Graph + JSON-LD** para SEO e redes sociais.
+- **Estatísticas, Clima & Dados Abertos (`/estatisticas`):** monitor microclimático e de qualidade do ar (**OpenWeather** com fallback automático gratuito **Open-Meteo**), gráficos Chart.js interativos, estimativas de sequestro de CO₂, cobertura de sombra e taxa de saúde arbórea, com download direto em **CSV (UTF-8)** e **GeoJSON (RFC 7946)**.
 
 ### Conta, Gamificação & Comunidade
-- **Autenticação Segura, Rate Limiting & Recuperação de Senha:** login com bloqueio contra força bruta, rate limiting em janela deslizante (`RateLimitService`) protegendo `/esqueci-senha`, `/registro` e sugestões de árvores (HTTP 429 + `Retry-After`), proteção CSRF automática, prevenção contra session fixation e fluxo `/esqueci-senha` + `/redefinir-senha/{token}` via SMTP (tokens SHA-256 de uso único com expiração de 60 min e preview em log no modo desenvolvimento).
-- **Estúdio de Cadastro/Edição (`/cadastrar-arvore`):** captura de GPS, mapa com pino arrastável, geocodificação reversa automática de endereço, dropzone de foto com preview e compressão client-side, busca de espécies com atalho *"Não sei a espécie"*.
+- **Autenticação Segura, Rate Limiting Atômico & Recuperação de Senha:** login com bloqueio contra força bruta, rate limiting atômico (`flock` + GC automático via `RateLimitService` e `RateLimitMiddleware`) protegendo `/esqueci-senha`, `/registro`, sugestões e IA de espécies (HTTP 429 + `Retry-After`), proteção CSRF automática, prevenção contra session fixation e fluxo `/esqueci-senha` + `/redefinir-senha/{token}` via SMTP.
+- **Estúdio de Cadastro/Edição (`/cadastrar-arvore`) & Modo Campo PWA Offline-First:** captura de GPS, **extração automática de GPS via EXIF da foto**, **sanitização de metadados EXIF + geração de thumbnails WebP (`400px`) via GD**, **identificação assistida de espécies por foto (Pl@ntNet / Gemini Vision)**, geocodificação reversa automática e **fila Offline-First em IndexedDB** com Service Worker (`/sw.js`, `/manifest.webmanifest`) e sincronização automática ao retomar o sinal.
 - **Painel do Contribuidor (`/painel`), Perfil (`/perfil`), Conquistas (`/badges`) e Ranking (`/ranking`):** progresso de nível, barra de progresso real por critério de conquista e gestão das próprias árvores (incluindo exclusão segura com modal de confirmação).
 - **Notificações Interativas (`/notificacoes` + Sino na Navbar):** leitura individual e em massa via AJAX sem recarregar a página.
 - **Comunidade (`/comunidade/sugestoes`):** envio de propostas de espécies e melhorias + vitrine de sugestões aceitas/implementadas.
 
 ### Painel Administrativo Unificado (`/admin`)
-- Layout dedicado com sidebar editorial unificada para gestão de **Árvores**, **Espécies**, **Status de Conservação**, **Usuários** e **Central de Moderação** (sugestões da comunidade + atualizações de árvores), com busca e paginação funcionais.
+- Layout dedicado com sidebar editorial unificada para gestão de **Árvores (com Lixeira Soft-Delete e Restauração)**, **Espécies**, **Status de Conservação**, **Usuários**, **Central de Moderação** (sugestões da comunidade + atualizações de árvores) e **Trilha de Auditoria (`/admin/auditoria`)**, além de **CI automático no GitHub Actions** (`.github/workflows/ci.yml`).
 
 ---
 
@@ -59,10 +59,11 @@ npm install
 # 2. Compilar assets de produção (CSS + Ilhas React/TS)
 npm run build
 
-# 3. Configurar ambiente (.env) e importar schema/seeds
+# 3. Configurar ambiente (.env), importar schema/seeds e aplicar migrations aditivas
 cp .env.example .env
 mysql -u root -p < database/schema.sql
 mysql -u root -p < database/seeds.sql
+php database/migrate.php
 ```
 
 Acesse via XAMPP em `http://localhost/Desenvolvimentos/green-air/`.
@@ -83,10 +84,13 @@ npm run dev         # Servidor HMR Vite (opcional com VITE_DEV_SERVER=true no .e
 
 ## API Pública & Dados Abertos
 
-- `GET /api/mapa/arvores?species_id=&status_id=&size=&q=&bounds=south,west,north,east` — Lista enriquecida de árvores em JSON (com suporte a Viewport Bounding Box).
+- `GET /api/mapa/arvores?species_id=&status_id=&size=&q=&risk_only=1&bounds=south,west,north,east` — Lista enriquecida de árvores em JSON (com thumbnails WebP, filtro de risco/poda e Viewport Bounding Box).
 - `GET /api/arvores/export?format=geojson` — Exportação GeoJSON (RFC 7946) pronta para QGIS/Mapbox.
 - `GET /api/arvores/export?format=csv` — Planilha CSV UTF-8 com BOM compatível com Excel.
 - `GET /api/estatisticas` — Resumo consolidado, séries dos gráficos e impacto ecológico estimado.
+- `GET /api/clima?lat=&lng=` — Monitoramento climático e qualidade do ar (OpenWeather ou fallback gratuito Open-Meteo).
+- `GET /sitemap.xml` e `GET /robots.txt` — Indexação SEO territorial dinâmica de todas as fichas `/arvore/{id}`.
+- `GET /manifest.webmanifest` e `GET /sw.js` — Manifest instalável PWA e Service Worker do Modo Campo.
 
 ---
 

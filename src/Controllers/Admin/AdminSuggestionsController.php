@@ -4,8 +4,10 @@ namespace GreenAir\Controllers\Admin;
 use GreenAir\Controllers\Controller;
 use GreenAir\Core\Request;
 use GreenAir\Models\Notification;
+use GreenAir\Models\TreeHistory;
 use GreenAir\Models\TreeSuggestion;
 use GreenAir\Models\User;
+use GreenAir\Services\AuditService;
 use GreenAir\Services\BadgeService;
 use Database;
 use PDO;
@@ -128,6 +130,12 @@ class AdminSuggestionsController extends Controller
             }
         }
 
+        AuditService::log('suggestion.review', 'suggestion', (int) $id, [
+            'from'   => $sug['status'],
+            'to'     => $newStatus,
+            'title'  => $sug['title'],
+        ]);
+
         $_SESSION['flash_success'] = 'Sugestão moderada e autor notificado com sucesso.';
         $this->redirect('admin/sugestoes');
     }
@@ -156,6 +164,15 @@ class AdminSuggestionsController extends Controller
         if ($status === 'approved') {
             (new User())->addPoints((int) $item['user_id'], POINTS_TREE_SUGGESTION);
             (new BadgeService())->checkAndAward((int) $item['user_id']);
+            // Registra a atualização aprovada no prontuário fitossanitário da árvore
+            (new TreeHistory())->record(
+                (int) $item['tree_id'],
+                (int) $item['user_id'],
+                'suggestion_approved',
+                null,
+                null,
+                (string) $item['suggestion']
+            );
             $notifModel->create(
                 (int) $item['user_id'],
                 'tree_update',
@@ -172,6 +189,11 @@ class AdminSuggestionsController extends Controller
                 'arvore/' . $item['tree_id']
             );
         }
+
+        AuditService::log('tree_update.review', 'tree', (int) $item['tree_id'], [
+            'suggestion_id' => (int) $id,
+            'decision'      => $status,
+        ]);
 
         $_SESSION['flash_success'] = 'Sugestão de atualização de árvore moderada com sucesso.';
         $this->redirect('admin/sugestoes?tab=trees');

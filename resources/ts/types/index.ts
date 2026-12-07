@@ -50,6 +50,7 @@ export interface TreeMapItem {
     user_name: string;
     created_at: string;
     photo_url: string;
+    thumb_url?: string;
     detail_url: string;
 }
 
@@ -86,6 +87,35 @@ export interface TreeSuggestionItem {
     created_at: string;
 }
 
+export interface TreeHistoryItem {
+    id: number;
+    event_type: string;
+    user_name: string | null;
+    previous_status_name: string | null;
+    new_status_name: string | null;
+    notes: string | null;
+    photo_url: string | null;
+    thumb_url: string | null;
+    created_at: string;
+}
+
+export interface ClimateSnapshot {
+    available: boolean;
+    provider: string;
+    city: string;
+    temperature_c: number | null;
+    feels_like_c: number | null;
+    humidity: number | null;
+    wind_kmh: number | null;
+    description: string | null;
+    aqi: number | null;
+    aqi_label: string;
+    aqi_color: string;
+    pm25: number | null;
+    pm10: number | null;
+    updated_at: string;
+}
+
 export interface DistributionSeries {
     labels: string[];
     data: number[];
@@ -101,6 +131,7 @@ export interface EnvironmentalImpact {
 
 export interface AnalyticsProps {
     impact: EnvironmentalImpact;
+    climate?: ClimateSnapshot | null;
     speciesDistribution: DistributionSeries;
     statusDistribution: DistributionSeries;
     sizeDistribution: DistributionSeries;

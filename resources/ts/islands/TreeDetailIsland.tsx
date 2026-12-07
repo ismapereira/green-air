@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import {
+    ArrowRight,
     Check,
+    Clock,
     Copy,
     Expand,
     Layers,
@@ -10,7 +12,7 @@ import {
     Send,
     X,
 } from 'lucide-react';
-import type { TreeSuggestionItem } from '../types';
+import type { TreeHistoryItem, TreeSuggestionItem } from '../types';
 import { apiFetch, buildUrl } from '../lib/api';
 import { createMapTileLayer } from '../lib/mapTiles';
 
@@ -23,6 +25,7 @@ interface TreeDetailIslandProps {
     photoUrl: string;
     isAuthenticated: boolean;
     initialSuggestions: TreeSuggestionItem[];
+    history?: TreeHistoryItem[];
 }
 
 /**
@@ -39,13 +42,14 @@ export default function TreeDetailIsland({
     photoUrl,
     isAuthenticated,
     initialSuggestions,
+    history = [],
 }: TreeDetailIslandProps) {
     const mapContainerRef = useRef<HTMLDivElement>(null);
     const mapRef = useRef<L.Map | null>(null);
     const tileRef = useRef<L.TileLayer | null>(null);
 
     const [satellite, setSatellite] = useState(false);
-    const [lightboxOpen, setLightboxOpen] = useState(false);
+    const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
     const [copied, setCopied] = useState(false);
 
     // Sugestão de atualização
@@ -58,10 +62,10 @@ export default function TreeDetailIsland({
     useEffect(() => {
         const trigger = document.getElementById('tree-photo-lightbox-trigger');
         if (!trigger) return;
-        const onClick = () => setLightboxOpen(true);
+        const onClick = () => setLightboxSrc(photoUrl);
         trigger.addEventListener('click', onClick);
         return () => trigger.removeEventListener('click', onClick);
-    }, []);
+    }, [photoUrl]);
 
     // Inicializar mini-mapa interativo
     useEffect(() => {
@@ -162,8 +166,100 @@ export default function TreeDetailIsland({
         return 'Em revisão';
     };
 
+    const eventLabel = (eventType: string) => {
+        if (eventType === 'created') return 'Catalogação inicial';
+        if (eventType === 'status_change') return 'Mudança de estado fitossanitário';
+        if (eventType === 'photo_update') return 'Foto comparativa registrada';
+        if (eventType === 'suggestion_approved') return 'Atualização comunitária aprovada';
+        if (eventType === 'restored') return 'Registro restaurado';
+        return 'Atualização da ficha';
+    };
+
     return (
         <div className="space-y-8">
+            {/* Prontuário Fitossanitário — Linha do Tempo & Fotos Comparativas */}
+            {history.length > 0 && (
+                <div className="plate-card rounded-2xl p-6">
+                    <div className="mb-5 flex items-center justify-between gap-3 border-b border-stone-line pb-4">
+                        <div>
+                            <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-ink-950">
+                                <Clock className="h-5 w-5 text-canopy-700" />
+                                Prontuário Fitossanitário
+                            </h2>
+                            <p className="mt-1 text-xs text-ink-500">
+                                Evolução temporal do espécime, mudanças de estado e fotografias comparativas
+                            </p>
+                        </div>
+                        <span className="rounded-full border border-stone-line bg-canvas px-2.5 py-1 font-mono text-[11px] font-semibold text-ink-600">
+                            {history.length} marco(s)
+                        </span>
+                    </div>
+
+                    <ol className="relative ml-3 space-y-5 border-l-2 border-canopy-200/80 pl-6">
+                        {history.map((ev, index) => (
+                            <li key={`${ev.id}-${index}`} className="relative">
+                                <span className="absolute -left-[31px] top-1 flex h-3.5 w-3.5 items-center justify-center rounded-full border-2 border-surface bg-canopy-700" />
+                                <div className="flex flex-col justify-between gap-3 rounded-xl border border-stone-line bg-canvas/70 p-4 sm:flex-row sm:items-start">
+                                    <div className="min-w-0 flex-1 space-y-1.5">
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <span className="text-xs font-bold text-canopy-900">
+                                                {eventLabel(ev.event_type)}
+                                            </span>
+                                            <span className="font-mono text-[11px] text-ink-400">
+                                                {ev.created_at}
+                                            </span>
+                                            {ev.user_name && (
+                                                <span className="text-[11px] text-ink-500">
+                                                    por <strong className="font-semibold text-ink-700">{ev.user_name}</strong>
+                                                </span>
+                                            )}
+                                        </div>
+
+                                        {(ev.previous_status_name || ev.new_status_name) && (
+                                            <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-xs">
+                                                {ev.previous_status_name && (
+                                                    <span className="rounded-full border border-stone-line bg-surface px-2.5 py-0.5 font-medium text-ink-600">
+                                                        {ev.previous_status_name}
+                                                    </span>
+                                                )}
+                                                {ev.previous_status_name && ev.new_status_name && (
+                                                    <ArrowRight className="h-3.5 w-3.5 text-ink-400" />
+                                                )}
+                                                {ev.new_status_name && (
+                                                    <span className="rounded-full border border-canopy-200 bg-canopy-50 px-2.5 py-0.5 font-semibold text-canopy-900">
+                                                        {ev.new_status_name}
+                                                    </span>
+                                                )}
+                                            </div>
+                                        )}
+
+                                        {ev.notes && (
+                                            <p className="text-sm leading-relaxed text-ink-700">{ev.notes}</p>
+                                        )}
+                                    </div>
+
+                                    {ev.photo_url && (
+                                        <button
+                                            type="button"
+                                            onClick={() => setLightboxSrc(ev.photo_url)}
+                                            className="group relative h-20 w-24 shrink-0 overflow-hidden rounded-xl border border-stone-line bg-linen"
+                                            title="Ampliar foto deste registro"
+                                        >
+                                            <img
+                                                src={ev.thumb_url || ev.photo_url}
+                                                alt={`Registro de ${ev.created_at}`}
+                                                loading="lazy"
+                                                className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                                            />
+                                        </button>
+                                    )}
+                                </div>
+                            </li>
+                        ))}
+                    </ol>
+                </div>
+            )}
+
             {/* Localização Geográfica Interativa */}
             <div className="plate-card overflow-hidden rounded-2xl">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-line px-6 py-4">
@@ -227,7 +323,7 @@ export default function TreeDetailIsland({
                     </div>
                     <button
                         type="button"
-                        onClick={() => setLightboxOpen(true)}
+                        onClick={() => setLightboxSrc(photoUrl)}
                         className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-stone-line bg-canvas px-3 py-1.5 text-xs font-semibold text-ink-700 hover:bg-linen"
                     >
                         <Expand className="h-3.5 w-3.5" />
@@ -309,24 +405,24 @@ export default function TreeDetailIsland({
                 )}
             </div>
 
-            {/* Lightbox Fotográfico */}
-            {lightboxOpen && (
+            {/* Lightbox Fotográfico (Principal ou Fotos Comparativas do Prontuário) */}
+            {lightboxSrc && (
                 <div
                     role="dialog"
                     aria-modal="true"
                     className="fixed inset-0 z-[1200] flex items-center justify-center bg-ink-950/90 p-4 backdrop-blur-sm"
-                    onClick={() => setLightboxOpen(false)}
+                    onClick={() => setLightboxSrc(null)}
                 >
                     <button
                         type="button"
-                        onClick={() => setLightboxOpen(false)}
+                        onClick={() => setLightboxSrc(null)}
                         aria-label="Fechar foto"
                         className="absolute right-5 top-5 flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
                     >
                         <X className="h-5 w-5" />
                     </button>
                     <img
-                        src={photoUrl}
+                        src={lightboxSrc}
                         alt={speciesName}
                         className="max-h-[88vh] max-w-[92vw] rounded-2xl object-contain shadow-2xl"
                         onClick={(e) => e.stopPropagation()}

@@ -18,10 +18,13 @@ import {
     CheckCheck,
     Check,
     Trees,
+    WifiOff,
+    RefreshCw,
 } from 'lucide-react';
 import type { UserSession, NotificationItem } from '@/types';
 import { apiFetch, appUrl, emitToast } from '@/lib/api';
 import { formatRelativeTime } from '@/lib/status';
+import { countOfflineTrees, syncOfflineTrees } from '@/lib/offlineQueue';
 
 interface NavbarProps {
     currentPath: string;
@@ -62,6 +65,46 @@ export default function NavbarIsland({
     const [unreadCount, setUnreadCount] = useState(initialUnread);
     const [notifications, setNotifications] = useState<NotificationItem[]>(initialNotifications);
     const [busyNotif, setBusyNotif] = useState(false);
+    const [isOnline, setIsOnline] = useState<boolean>(
+        typeof navigator !== 'undefined' ? navigator.onLine : true
+    );
+    const [offlinePending, setOfflinePending] = useState<number>(0);
+    const [syncingOffline, setSyncingOffline] = useState<boolean>(false);
+
+    // Monitora conectividade e fila de cadastros offline (Modo Campo PWA)
+    useEffect(() => {
+        const refreshCount = () => {
+            countOfflineTrees().then(setOfflinePending).catch(() => undefined);
+        };
+        refreshCount();
+
+        const handleOnline = () => {
+            setIsOnline(true);
+            refreshCount();
+        };
+        const handleOffline = () => setIsOnline(false);
+
+        window.addEventListener('online', handleOnline);
+        window.addEventListener('offline', handleOffline);
+        window.addEventListener('greenair:offline-queue-changed', refreshCount);
+        return () => {
+            window.removeEventListener('online', handleOnline);
+            window.removeEventListener('offline', handleOffline);
+            window.removeEventListener('greenair:offline-queue-changed', refreshCount);
+        };
+    }, []);
+
+    const handleManualSync = async () => {
+        if (syncingOffline || !isOnline) return;
+        setSyncingOffline(true);
+        try {
+            await syncOfflineTrees();
+            const remaining = await countOfflineTrees();
+            setOfflinePending(remaining);
+        } finally {
+            setSyncingOffline(false);
+        }
+    };
 
     const notifRef = useRef<HTMLDivElement>(null);
     const accountRef = useRef<HTMLDivElement>(null);
@@ -196,6 +239,38 @@ export default function NavbarIsland({
 
                 {/* Ações Direita (Desktop) */}
                 <div className="hidden items-center gap-2.5 md:flex">
+                    {(!isOnline || offlinePending > 0) && (
+                        <button
+                            type="button"
+                            onClick={handleManualSync}
+                            disabled={!isOnline || syncingOffline}
+                            title={
+                                isOnline
+                                    ? 'Clique para sincronizar árvores capturadas offline'
+                                    : 'Sem internet — Modo Campo Offline ativo'
+                            }
+                            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                                !isOnline
+                                    ? 'border-amber-300 bg-amber-50 text-amber-900'
+                                    : 'border-canopy-300 bg-canopy-50 text-canopy-900 hover:bg-canopy-100'
+                            }`}
+                        >
+                            {!isOnline ? (
+                                <>
+                                    <WifiOff className="h-3.5 w-3.5" />
+                                    Offline{offlinePending > 0 ? ` (${offlinePending})` : ''}
+                                </>
+                            ) : (
+                                <>
+                                    <RefreshCw
+                                        className={`h-3.5 w-3.5 ${syncingOffline ? 'animate-spin' : ''}`}
+                                    />
+                                    Sincronizar ({offlinePending})
+                                </>
+                            )}
+                        </button>
+                    )}
+
                     <a
                         href={appUrl(user ? 'cadastrar-arvore' : 'login')}
                         className="inline-flex items-center gap-1.5 rounded-lg bg-canopy-800 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-canopy-900"
