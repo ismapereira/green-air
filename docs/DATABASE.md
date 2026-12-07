@@ -1,6 +1,6 @@
-# Banco de Dados — Green Air v5.0
+# Banco de Dados — Green Air v5.1
 
-> **Compatibilidade:** O schema `green_air` da v3.x/v4.x foi 100% preservado sem migrações destrutivas. Na v5.0, execute `php database/migrate.php` (ou importe `database/migrations/2026_12_06_v5_evolution.sql`) para aplicar de forma idempotente as colunas de soft-delete (`trees.deleted_at`, `trees.deleted_by`), o índice geográfico `idx_trees_lat_lng`, a tabela de prontuário fitossanitário (`tree_history`) e a trilha de auditoria (`audit_logs`). Mesmo antes da migration, todos os models degradam graciosamente sem erros.
+> **Compatibilidade:** O schema `green_air` da v3.x/v4.x foi 100% preservado sem migrações destrutivas. Na v5.1, execute `php database/migrate.php` — ou clique em **"Aplicar Migrations Pendentes"** diretamente em `/admin/sistema` (sem SSH!) — para criar de forma idempotente `idx_trees_lat_lng`, soft-delete (`trees.deleted_at`, `trees.deleted_by`), `tree_history`, `audit_logs` e `tree_followers`. Mesmo antes da migration, todos os models degradam graciosamente sem erros.
 
 ## Diagrama Relacional
 
@@ -125,6 +125,16 @@ Trilha de auditoria de governança e moderação exibida em `/admin/auditoria`.
 | ip_address  | VARCHAR(45)  | Endereço IP da requisição                                   |
 | user_agent  | VARCHAR(255) | Agente do navegador                                         |
 | created_at  | TIMESTAMP    | Momento do registro                                         |
+
+### `tree_followers` (v5.1 — Aditiva)
+Relacionamento de apadrinhamento/acompanhamento de árvores para envio automático de notificações.
+
+| Coluna     | Tipo      | Descrição                                   |
+| ---------- | --------- | ------------------------------------------- |
+| id         | INT PK AI | Identificador único                         |
+| user_id    | INT       | Guardião acompanhando (`users.id`)          |
+| tree_id    | INT       | Árvore acompanhada (`trees.id`)             |
+| created_at | TIMESTAMP | Data de início do acompanhamento            |
 
 ### Índices de Performance
 

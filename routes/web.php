@@ -1,6 +1,6 @@
 <?php
 /**
- * Mapa de Rotas Web e API JSON — Green Air v5.0
+ * Mapa de Rotas Web e API JSON — Green Air v5.1
  * Rotas de mutação (POST/PUT/PATCH/DELETE) recebem CsrfMiddleware automaticamente pelo Router
  *
  * @var \GreenAir\Core\Router $router
@@ -10,6 +10,7 @@ use GreenAir\Controllers\HomeController;
 use GreenAir\Controllers\PublicController;
 use GreenAir\Controllers\MapController;
 use GreenAir\Controllers\TreeController;
+use GreenAir\Controllers\GuardianController;
 use GreenAir\Controllers\AuthController;
 use GreenAir\Controllers\DashboardController;
 use GreenAir\Controllers\TreeCrudController;
@@ -26,6 +27,8 @@ use GreenAir\Controllers\Admin\AdminTreesController;
 use GreenAir\Controllers\Admin\AdminSpeciesController;
 use GreenAir\Controllers\Admin\AdminStatusController;
 use GreenAir\Controllers\Admin\AdminAuditController;
+use GreenAir\Controllers\Admin\AdminImportController;
+use GreenAir\Controllers\Admin\AdminSystemController;
 
 // ============================================================
 // SEO Territorial & PWA (Modo Campo Offline-First)
@@ -36,7 +39,7 @@ $router->get('/manifest.webmanifest', [PwaController::class, 'manifest']);
 $router->get('/sw.js', [PwaController::class, 'serviceWorker']);
 
 // ============================================================
-// Rotas Públicas — Editorial, Mapa, Catálogo, Dados Abertos
+// Rotas Públicas — Editorial, Mapa, Catálogo, Guardiões, Dados Abertos
 // ============================================================
 $router->get('/', [HomeController::class, 'index']);
 $router->get('/termos', [HomeController::class, 'terms']);
@@ -45,7 +48,10 @@ $router->get('/privacidade', [HomeController::class, 'privacy']);
 $router->get('/mapa', [MapController::class, 'index']);
 $router->get('/arvores', [TreeController::class, 'catalog']);
 $router->get('/arvore/{id}', [TreeController::class, 'show']);
+$router->get('/arvore/{id}/placa', [TreeController::class, 'plate']);
+$router->get('/guardiao/{id}', [GuardianController::class, 'show']);
 $router->get('/estatisticas', [PublicController::class, 'dashboard']);
+$router->get('/estatisticas/relatorio', [PublicController::class, 'report']);
 $router->get('/ranking', [DashboardController::class, 'ranking']);
 
 // API Pública de Dados Abertos (JSON, CSV, GeoJSON, Clima/AQI)
@@ -87,8 +93,9 @@ $router->group(['middleware' => ['auth']], function ($router) {
     // Identificação Assistida de Espécies por Foto (IA — Pl@ntNet / Gemini Vision)
     $router->post('/api/especies/identificar', [SpeciesAiController::class, 'identify'], ['rate:species_ai,15,3600,user']);
 
-    // Sugestão colaborativa de atualização em árvore existente (API AJAX + RateLimitMiddleware)
+    // Monitoramento Colaborativo e Apadrinhamento de Árvores (API AJAX + RateLimitMiddleware)
     $router->post('/api/arvore/{id}/sugestao', [TreeController::class, 'storeSuggestion'], ['rate:tree_suggestion,10,3600,user']);
+    $router->post('/api/arvore/{id}/acompanhar', [TreeController::class, 'toggleFollow'], ['rate:tree_follow,30,3600,user']);
 
     // Gamificação & Conquistas
     $router->get('/badges', [DashboardController::class, 'badges']);
@@ -140,6 +147,17 @@ $router->group(['prefix' => '/admin', 'middleware' => ['auth', 'admin']], functi
     $router->post('/status/{id}/editar', [AdminStatusController::class, 'update']);
     $router->post('/status/{id}/excluir', [AdminStatusController::class, 'delete']);
 
+    // Importação em Lote (CSV / GeoJSON)
+    $router->get('/importar', [AdminImportController::class, 'index']);
+    $router->post('/importar', [AdminImportController::class, 'process']);
+    $router->get('/importar/modelo', [AdminImportController::class, 'sample']);
+
     // Trilha de Auditoria
     $router->get('/auditoria', [AdminAuditController::class, 'index']);
+
+    // Diagnóstico & Manutenção do Sistema (sem SSH)
+    $router->get('/sistema', [AdminSystemController::class, 'index']);
+    $router->post('/sistema/migrar', [AdminSystemController::class, 'runMigrations']);
+    $router->post('/sistema/limpar-cache', [AdminSystemController::class, 'clearCache']);
+    $router->post('/sistema/gerar-thumbs', [AdminSystemController::class, 'generateThumbs']);
 });

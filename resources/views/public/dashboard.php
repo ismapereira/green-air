@@ -41,15 +41,24 @@ $analyticsProps = [
 <!-- Cabeçalho Editorial -->
 <section class="border-b border-stone-line bg-surface py-10">
     <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <p class="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-canopy-700">
-            Observatório Ambiental Aberto
-        </p>
-        <h1 class="mt-1.5 font-display text-3xl font-semibold tracking-tight text-ink-950 sm:text-4xl">
-            Estatísticas e Dados Abertos
-        </h1>
-        <p class="mt-2 max-w-2xl text-sm text-ink-600">
-            Indicadores consolidados da arborização urbana, estimativa de impacto climático e exportação direta para estudos científicos e políticas públicas.
-        </p>
+        <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+            <div>
+                <p class="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-canopy-700">
+                    Observatório Ambiental Aberto
+                </p>
+                <h1 class="mt-1.5 font-display text-3xl font-semibold tracking-tight text-ink-950 sm:text-4xl">
+                    Estatísticas e Dados Abertos
+                </h1>
+                <p class="mt-2 max-w-2xl text-sm text-ink-600">
+                    Indicadores consolidados da arborização urbana, estimativa de impacto climático e exportação direta para estudos científicos e políticas públicas.
+                </p>
+            </div>
+            <a href="<?= url('estatisticas/relatorio') ?>"
+               class="inline-flex shrink-0 items-center gap-2 rounded-xl bg-canopy-900 px-4 py-2.5 text-xs font-semibold text-canvas shadow-sm hover:bg-canopy-800">
+                <?= icon('document', 'w-4 h-4') ?>
+                Boletim Técnico (PDF)
+            </a>
+        </div>
 
         <!-- Resumo Numérico -->
         <div class="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -104,7 +113,9 @@ $analyticsProps = [
                                     <?= $i + 1 ?>
                                 </span>
                                 <div class="min-w-0">
-                                    <p class="truncate text-sm font-semibold text-ink-900"><?= e($c['name']) ?></p>
+                                    <a href="<?= url('guardiao/' . $c['id']) ?>" class="block truncate text-sm font-semibold text-ink-900 hover:text-canopy-800 hover:underline">
+                                        <?= e($c['name']) ?>
+                                    </a>
                                     <p class="text-[11px] text-ink-400"><?= e($c['level_name'] ?? 'Bronze') ?></p>
                                 </div>
                             </div>

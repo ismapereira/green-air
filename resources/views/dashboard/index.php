@@ -44,6 +44,10 @@ $initials = mb_strtoupper(mb_substr(trim((string) $user['name']), 0, 2));
             </div>
 
             <div class="flex flex-wrap items-center gap-2.5">
+                <a href="<?= url('guardiao/' . $user['id']) ?>"
+                   class="inline-flex items-center gap-1.5 rounded-xl border border-stone-line bg-canvas px-4 py-2.5 text-xs font-semibold text-ink-800 hover:bg-linen">
+                    <?= icon('user', 'w-4 h-4 text-canopy-700') ?> Perfil público
+                </a>
                 <a href="<?= url('perfil') ?>"
                    class="inline-flex items-center gap-1.5 rounded-xl border border-stone-line bg-canvas px-4 py-2.5 text-xs font-semibold text-ink-800 hover:bg-linen">
                     <?= icon('edit', 'w-4 h-4 text-ink-500') ?> Editar perfil
@@ -179,7 +183,7 @@ $initials = mb_strtoupper(mb_substr(trim((string) $user['name']), 0, 2));
                     <?php $meta = tree_status_meta((string) $tree['status_name']); ?>
                     <div class="flex items-center gap-4 rounded-2xl border border-stone-line bg-canvas/70 p-3.5 transition-colors hover:border-canopy-300 hover:bg-surface">
                         <a href="<?= url('arvore/' . $tree['id']) ?>" class="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-linen">
-                            <img src="<?= url('uploads/trees/' . $tree['photo']) ?>"
+                            <img src="<?= e(tree_thumb_url((string) $tree['photo'])) ?>"
                                  alt="<?= e($tree['species_name']) ?>"
                                  loading="lazy"
                                  class="h-full w-full object-cover">
@@ -214,4 +218,27 @@ $initials = mb_strtoupper(mb_substr(trim((string) $user['name']), 0, 2));
             </div>
         <?php endif; ?>
     </div>
+
+    <!-- Árvores Apadrinhadas / Acompanhadas -->
+    <?php if (!empty($followedTrees)): ?>
+        <div class="plate-card rounded-2xl p-6">
+            <div class="mb-4 border-b border-stone-line pb-3">
+                <h2 class="font-display text-lg font-semibold text-ink-950">Árvores que Acompanho (Apadrinhadas)</h2>
+                <p class="text-xs text-ink-500">Você recebe alertas sempre que houver mudança fitossanitária ou nova foto nestes espécimes</p>
+            </div>
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <?php foreach ($followedTrees as $ft): ?>
+                    <a href="<?= url('arvore/' . $ft['id']) ?>"
+                       class="flex items-center gap-3 rounded-xl border border-stone-line bg-canvas/70 p-2.5 hover:border-canopy-300 hover:bg-surface">
+                        <img src="<?= e(tree_thumb_url((string) $ft['photo'])) ?>" alt="<?= e($ft['species_name']) ?>"
+                             loading="lazy" class="h-12 w-12 shrink-0 rounded-lg object-cover bg-linen">
+                        <div class="min-w-0">
+                            <p class="truncate font-display text-sm font-semibold text-ink-950"><?= e($ft['species_name']) ?></p>
+                            <p class="truncate font-mono text-[10px] text-ink-400"><?= e(specimen_code((int) $ft['id'])) ?> · <?= e($ft['status_name']) ?></p>
+                        </div>
+                    </a>
+                <?php endforeach; ?>
+            </div>
+        </div>
+    <?php endif; ?>
 </section>

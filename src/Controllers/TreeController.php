@@ -4,6 +4,7 @@ namespace GreenAir\Controllers;
 use GreenAir\Core\Request;
 use GreenAir\Core\Validator;
 use GreenAir\Models\Tree;
+use GreenAir\Models\TreeFollower;
 use GreenAir\Models\TreeHistory;
 use GreenAir\Models\TreeSpecies;
 use GreenAir\Models\TreeStatus;
@@ -65,7 +66,7 @@ class TreeController extends Controller
             return;
         }
 
-        $tree['photo_url'] = url('uploads/trees/' . $tree['photo']);
+        $tree['photo_url'] = tree_photo_url((string) $tree['photo']);
         $tree['code'] = specimen_code((int) $tree['id']);
         $tree['status_meta'] = tree_status_meta((string) $tree['status_name']);
 
@@ -75,6 +76,9 @@ class TreeController extends Controller
 
         $suggestions = (new TreeSuggestion())->getForTree($treeId, 8);
         $history = (new TreeHistory())->getForTree($treeId, 20);
+        $followerModel = new TreeFollower();
+        $followersCount = $followerModel->countForTree($treeId);
+        $isFollowing = $currentUser ? $followerModel->isFollowing((int) $currentUser['id'], $treeId) : false;
 
         // Para árvores anteriores à v5.0 sem registros na tree_history, sintetiza o marco inicial
         if (empty($history)) {
@@ -122,6 +126,72 @@ class TreeController extends Controller
             'canEdit'         => $isOwner || $isAdmin,
             'suggestions'     => $suggestions,
             'history'         => $history,
+            'followersCount'  => $followersCount,
+            'isFollowing'     => $isFollowing,
+        ]);
+    }
+
+    /**
+     * Estúdio de Placa Botânica com QR Code para impressão (/arvore/{id}/placa)
+     */
+    public function plate(Request $request, string $id): void
+    {
+        $treeId = (int) $id;
+        $tree = (new Tree())->findWithDetails($treeId);
+
+        if (!$tree) {
+            http_response_code(404);
+            $this->view('errors.404', [
+                'pageTitle' => 'Árvore não encontrada — Green Air',
+            ]);
+            return;
+        }
+
+        $tree['code'] = specimen_code((int) $tree['id']);
+        $tree['photo_url'] = tree_photo_url((string) $tree['photo']);
+        $tree['status_meta'] = tree_status_meta((string) $tree['status_name']);
+
+        $this->view('tree.plate', [
+            'pageTitle' => 'Placa Botânica ' . $tree['code'] . ' — ' . $tree['species_name'] . ' — Green Air',
+            'tree'      => $tree,
+            'treeUrl'   => url('arvore/' . $tree['id']),
+        ]);
+    }
+
+    /**
+     * API JSON — Alterna acompanhamento / apadrinhamento de uma árvore
+     * POST /api/arvore/{id}/acompanhar (autenticado + CSRF + rate limit)
+     */
+    public function toggleFollow(Request $request, string $id): void
+    {
+        $user = $this->auth();
+        if (!$user) {
+            $this->json(['success' => false, 'message' => 'Faça login para acompanhar esta árvore.'], 401);
+        }
+
+        $treeId = (int) $id;
+        $tree = (new Tree())->findWithDetails($treeId);
+        if (!$tree) {
+            $this->json(['success' => false, 'message' => 'Árvore não encontrada.'], 404);
+        }
+
+        $followerModel = new TreeFollower();
+        if (!$followerModel->isAvailable()) {
+            $this->json([
+                'success' => false,
+                'message' => 'Execute as migrations no painel /admin/sistema para ativar o acompanhamento de árvores.',
+            ], 503);
+        }
+
+        $res = $followerModel->toggle((int) $user['id'], $treeId);
+
+        $this->json([
+            'success'   => true,
+            'following' => $res['following'],
+            'count'     => $res['count'],
+            'message'   => $res['following']
+                ? 'Você agora acompanha ' . specimen_code($treeId) . ' e será notificado sobre atualizações!'
+                : 'Você deixou de acompanhar ' . specimen_code($treeId) . '.',
         ]);
     }
 

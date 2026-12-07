@@ -4,6 +4,7 @@ namespace GreenAir\Controllers;
 use GreenAir\Core\Request;
 use GreenAir\Core\Validator;
 use GreenAir\Models\Tree;
+use GreenAir\Models\TreeFollower;
 use GreenAir\Models\TreeHistory;
 use GreenAir\Models\TreeSpecies;
 use GreenAir\Models\TreeStatus;
@@ -307,6 +308,18 @@ class TreeCrudController extends Controller
             'status_changed' => $statusChanged,
             'photo_changed'  => $photoChanged,
         ]);
+
+        // Notifica guardiões que acompanham/apadrinham esta árvore em caso de mudança relevante
+        if ($statusChanged || $photoChanged) {
+            (new TreeFollower())->notifyFollowers(
+                (int) $id,
+                'Atualização na árvore ' . specimen_code((int) $id),
+                $statusChanged
+                    ? 'O estado fitossanitário da árvore ' . specimen_code((int) $id) . ' foi atualizado.'
+                    : 'Uma nova fotografia comparativa foi registrada na árvore ' . specimen_code((int) $id) . '.',
+                (int) $user['id']
+            );
+        }
 
         StatsService::invalidateCache();
         $_SESSION['flash_success'] = 'Ficha da árvore atualizada com sucesso!';

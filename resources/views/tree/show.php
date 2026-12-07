@@ -20,6 +20,8 @@ $detailIslandProps = [
     'longitude'          => (float) $tree['longitude'],
     'photoUrl'           => (string) $tree['photo_url'],
     'isAuthenticated'    => !empty($currentUser),
+    'initialFollowing'   => !empty($isFollowing),
+    'initialFollowers'   => (int) ($followersCount ?? 0),
     'initialSuggestions' => array_map(static fn($s) => [
         'id'         => (int) $s['id'],
         'user_name'  => (string) $s['user_name'],
@@ -52,8 +54,13 @@ $detailIslandProps = [
             <span class="font-mono text-ink-900"><?= e($tree['code']) ?></span>
         </nav>
 
-        <?php if (!empty($canEdit)): ?>
-            <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+            <a href="<?= url('arvore/' . $tree['id'] . '/placa') ?>"
+               class="inline-flex items-center gap-1.5 rounded-xl border border-canopy-200 bg-canopy-50 px-3.5 py-2 text-xs font-semibold text-canopy-900 hover:bg-canopy-100">
+                <?= icon('document', 'w-3.5 h-3.5 text-canopy-700') ?>
+                Placa QR
+            </a>
+            <?php if (!empty($canEdit)): ?>
                 <a href="<?= url('editar-arvore/' . $tree['id']) ?>"
                    class="inline-flex items-center gap-1.5 rounded-xl border border-stone-line bg-surface px-3.5 py-2 text-xs font-semibold text-ink-800 hover:bg-linen">
                     <?= icon('edit', 'w-3.5 h-3.5 text-canopy-700') ?>
@@ -63,12 +70,12 @@ $detailIslandProps = [
                     'actionUrl'    => url('excluir-arvore/' . $tree['id']),
                     'label'        => 'Excluir',
                     'title'        => 'Remover árvore ' . $tree['code'] . '?',
-                    'description'  => 'Esta ação remove permanentemente o registro da árvore, suas sugestões vinculadas e a fotografia armazenada.',
-                    'confirmLabel' => 'Sim, excluir árvore',
+                    'description'  => 'Esta ação arquiva o registro da árvore com segurança.',
+                    'confirmLabel' => 'Sim, remover árvore',
                     'variant'      => 'danger-outline',
                 ]) ?>
-            </div>
-        <?php endif; ?>
+            <?php endif; ?>
+        </div>
     </div>
 
     <!-- Prancha Principal da Árvore -->
@@ -170,7 +177,9 @@ $detailIslandProps = [
                         <div>
                             <p class="text-xs text-ink-400">Catalogada por</p>
                             <p class="text-sm font-semibold text-ink-900">
-                                <?= e($tree['user_name']) ?>
+                                <a href="<?= url('guardiao/' . $tree['user_id']) ?>" class="hover:text-canopy-800 hover:underline">
+                                    <?= e($tree['user_name']) ?>
+                                </a>
                                 <?php if (!empty($tree['user_level_name'])): ?>
                                     <span class="ml-1 rounded-md bg-linen px-1.5 py-0.5 font-mono text-[10px] text-ink-600">
                                         <?= e($tree['user_level_name']) ?>

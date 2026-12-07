@@ -6,6 +6,7 @@ import {
     Clock,
     Copy,
     Expand,
+    Heart,
     Layers,
     MessageSquarePlus,
     Navigation,
@@ -24,6 +25,8 @@ interface TreeDetailIslandProps {
     longitude: number;
     photoUrl: string;
     isAuthenticated: boolean;
+    initialFollowing?: boolean;
+    initialFollowers?: number;
     initialSuggestions: TreeSuggestionItem[];
     history?: TreeHistoryItem[];
 }
@@ -41,6 +44,8 @@ export default function TreeDetailIsland({
     longitude,
     photoUrl,
     isAuthenticated,
+    initialFollowing = false,
+    initialFollowers = 0,
     initialSuggestions,
     history = [],
 }: TreeDetailIslandProps) {
@@ -51,6 +56,49 @@ export default function TreeDetailIsland({
     const [satellite, setSatellite] = useState(false);
     const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
     const [copied, setCopied] = useState(false);
+
+    // Acompanhar / Apadrinhar Árvore
+    const [following, setFollowing] = useState(initialFollowing);
+    const [followersCount, setFollowersCount] = useState(initialFollowers);
+    const [togglingFollow, setTogglingFollow] = useState(false);
+
+    const handleToggleFollow = async () => {
+        if (!isAuthenticated) {
+            window.location.href = buildUrl('login');
+            return;
+        }
+        if (togglingFollow) return;
+        setTogglingFollow(true);
+        try {
+            const res = await apiFetch<{
+                success: boolean;
+                following: boolean;
+                count: number;
+                message: string;
+            }>(`api/arvore/${treeId}/acompanhar`, { method: 'POST' });
+
+            if (res.success) {
+                setFollowing(res.following);
+                setFollowersCount(res.count);
+                window.dispatchEvent(
+                    new CustomEvent('greenair:toast', {
+                        detail: { type: 'success', text: res.message },
+                    })
+                );
+            }
+        } catch (err) {
+            window.dispatchEvent(
+                new CustomEvent('greenair:toast', {
+                    detail: {
+                        type: 'error',
+                        text: err instanceof Error ? err.message : 'Erro ao atualizar acompanhamento.',
+                    },
+                })
+            );
+        } finally {
+            setTogglingFollow(false);
+        }
+    };
 
     // Sugestão de atualização
     const [suggestions, setSuggestions] = useState<TreeSuggestionItem[]>(initialSuggestions);
@@ -177,6 +225,34 @@ export default function TreeDetailIsland({
 
     return (
         <div className="space-y-8">
+            {/* Barra de Apadrinhamento / Acompanhamento Cidadão */}
+            <div className="plate-card flex flex-col items-start justify-between gap-4 rounded-2xl p-5 sm:flex-row sm:items-center">
+                <div>
+                    <p className="font-display text-base font-semibold text-ink-950">
+                        Apadrinhar e Acompanhar este Espécime
+                    </p>
+                    <p className="mt-0.5 text-xs text-ink-500">
+                        Receba notificações automáticas quando houver nova foto comparativa, poda ou atualização fitossanitária.
+                    </p>
+                </div>
+                <button
+                    type="button"
+                    onClick={handleToggleFollow}
+                    disabled={togglingFollow}
+                    className={`inline-flex shrink-0 items-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-semibold transition-colors disabled:opacity-60 ${
+                        following
+                            ? 'border-terracotta-300 bg-terracotta-50 text-terracotta-700 hover:bg-terracotta-100'
+                            : 'border-canopy-200 bg-canopy-900 text-canvas hover:bg-canopy-800'
+                    }`}
+                >
+                    <Heart className={`h-4 w-4 ${following ? 'fill-terracotta-600 text-terracotta-600' : ''}`} />
+                    {following ? 'Acompanhando' : 'Acompanhar árvore'}
+                    <span className="rounded-full bg-black/10 px-2 py-0.5 font-mono text-[11px] tabular-nums">
+                        {followersCount}
+                    </span>
+                </button>
+            </div>
+
             {/* Prontuário Fitossanitário — Linha do Tempo & Fotos Comparativas */}
             {history.length > 0 && (
                 <div className="plate-card rounded-2xl p-6">

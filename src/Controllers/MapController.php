@@ -62,7 +62,7 @@ class MapController extends Controller
                 'observations'    => $tree['observations'] ?: null,
                 'user_name'       => $tree['user_name'],
                 'created_at'      => date('d/m/Y', strtotime((string) $tree['created_at'])),
-                'photo_url'       => url('uploads/trees/' . $tree['photo']),
+                'photo_url'       => tree_photo_url((string) $tree['photo']),
                 'thumb_url'       => tree_thumb_url((string) $tree['photo']),
                 'detail_url'      => url('arvore/' . $tree['id']),
             ];

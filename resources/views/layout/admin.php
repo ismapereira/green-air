@@ -20,7 +20,9 @@ $adminNav = [
     ['path' => '/admin/status',    'label' => 'Status',      'icon' => 'tag',   'exact' => false],
     ['path' => '/admin/sugestoes', 'label' => 'Moderação',   'icon' => 'bulb',      'exact' => false],
     ['path' => '/admin/usuarios',  'label' => 'Usuários',    'icon' => 'users',     'exact' => false],
+    ['path' => '/admin/importar',  'label' => 'Importar',    'icon' => 'download',  'exact' => false],
     ['path' => '/admin/auditoria', 'label' => 'Auditoria',   'icon' => 'clipboard', 'exact' => false],
+    ['path' => '/admin/sistema',   'label' => 'Sistema',     'icon' => 'cog',       'exact' => false],
 ];
 
 $toastProps = [

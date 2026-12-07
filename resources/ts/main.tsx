@@ -17,6 +17,7 @@ const ISLAND_REGISTRY: Record<string, React.LazyExoticComponent<ComponentType<an
     'map-explorer': lazy(() => import('@/islands/MapExplorerIsland')),
     'tree-form': lazy(() => import('@/islands/TreeFormIsland')),
     'tree-detail': lazy(() => import('@/islands/TreeDetailIsland')),
+    'botanical-plate': lazy(() => import('@/islands/BotanicalPlateIsland')),
     'analytics': lazy(() => import('@/islands/AnalyticsIsland')),
     'analytics-dashboard': lazy(() => import('@/islands/AnalyticsIsland')),
     'notifications': lazy(() => import('@/islands/NotificationsIsland')),

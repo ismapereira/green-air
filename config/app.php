@@ -120,14 +120,44 @@ function asset(string $path): string
 }
 
 /**
- * Retorna a URL otimizada do thumbnail WebP (400px) de uma árvore,
- * com fallback automático para a fotografia original caso o thumbnail ainda não exista
+ * Retorna placeholder SVG editorial botânico para árvores importadas em lote sem foto física
  */
-function tree_thumb_url(string $filename): string
+function tree_placeholder_svg_uri(): string
 {
-    $safe = basename($filename);
-    if ($safe === '') {
-        return url('uploads/trees/');
+    return "data:image/svg+xml," . rawurlencode(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 440">'
+        . '<rect width="640" height="440" fill="#EEF2EC"/>'
+        . '<g fill="none" stroke="#143627" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" opacity="0.55">'
+        . '<path d="M320 330v-65"/><path d="M320 265c-58 0-92-36-92-84 0-48 38-92 92-105 54 13 92 57 92 105 0 48-34 84-92 84Z"/>'
+        . '<path d="M320 265v-95"/><path d="m288 205 32 24"/><path d="m352 190-32 24"/></g>'
+        . '<text x="320" y="378" text-anchor="middle" font-family="Georgia,serif" font-size="20" fill="#4A5A52">Registro importado sem fotografia</text>'
+        . '</svg>'
+    );
+}
+
+/**
+ * Retorna a URL da fotografia principal de uma árvore (com fallback seguro para registros importados)
+ */
+function tree_photo_url(?string $filename): string
+{
+    $safe = basename((string) ($filename ?? ''));
+    if ($safe === '' || $safe === 'imported-placeholder' || !is_file(UPLOAD_TREES . '/' . $safe)) {
+        return $safe !== '' && $safe !== 'imported-placeholder'
+            ? url('uploads/trees/' . $safe)
+            : tree_placeholder_svg_uri();
+    }
+    return url('uploads/trees/' . $safe);
+}
+
+/**
+ * Retorna a URL otimizada do thumbnail WebP (400px) de uma árvore,
+ * com fallback automático para a fotografia original ou placeholder editorial
+ */
+function tree_thumb_url(?string $filename): string
+{
+    $safe = basename((string) ($filename ?? ''));
+    if ($safe === '' || $safe === 'imported-placeholder') {
+        return tree_placeholder_svg_uri();
     }
     $stem = pathinfo($safe, PATHINFO_FILENAME);
     foreach (['webp', 'jpg'] as $ext) {

@@ -1,4 +1,4 @@
-# Arquitetura — Green Air v5.0
+# Arquitetura — Green Air v5.1
 
 ## Visão Geral (Arquitetura Híbrida PHP 8.2 + Ilhas React 19 / TypeScript)
 
@@ -19,8 +19,8 @@ GreenAir\Core\App
    ├── Router (GET/POST/PUT/PATCH/DELETE + CSRF automático em mutações)
    ├── Middleware Pipeline (CsrfMiddleware → AuthMiddleware → AdminMiddleware → RateLimitMiddleware)
    └── Controller (Web MVC, API JSON, SEO/Sitemap, PWA Manifest/SW)
-          ├── Models (PDO Prepared Statements + Soft-Delete + TreeHistory + PasswordReset SHA-256)
-          ├── Services (AuthService, RateLimitService, AuditService, ClimateService, SpeciesIdentificationService, StatsService + CacheService, BadgeService, ExportService, MailService, UploadService GD/WebP)
+          ├── Models (PDO Prepared Statements + Soft-Delete + TreeHistory + TreeFollower + PasswordReset SHA-256)
+          ├── Services (AuthService, RateLimitService, AuditService, MigrationService, SystemDiagnosticsService, ImportService, ClimateService, SpeciesIdentificationService, StatsService + CacheService, BadgeService, ExportService, MailService, UploadService GD/WebP)
           └── Views PHP (layout/base.php ou layout/admin.php)
                  ├── Vite::headTags() / Vite::scriptTags() via manifest.json
                  └── island('nome', $props) → Hidratação React 19 + TypeScript
@@ -56,7 +56,8 @@ GreenAir\Core\App
   - `HomeCountersIsland.tsx` — Telemetria animada na Homepage.
   - `MapExplorerIsland.tsx` — Mapa Leaflet + MarkerCluster com marcadores por status, troca Atlas/Satélite/OSM, busca + geocoding, GPS e drawer de detalhes.
   - `TreeFormIsland.tsx` — Estúdio de cadastro/edição com mapa, geocoding reverso, dropzone com compressão client-side e busca de espécie.
-  - `TreeDetailIsland.tsx` — Mini-mapa interativo, lightbox fotográfico e envio AJAX de sugestões de atualização.
+  - `TreeDetailIsland.tsx` — Mini-mapa interativo, lightbox fotográfico, linha do tempo fitossanitária, botão Apadrinhar/Acompanhar e envio AJAX de sugestões.
+  - `BotanicalPlateIsland.tsx` — Estúdio de placa botânica imprimível com QR Code vetorial SVG gerado offline (`qrcode`).
   - `AnalyticsIsland.tsx` — Gráficos Chart.js 4, painel de impacto ecológico e central de dados abertos.
   - `NotificationsIsland.tsx` — Central de notificações com leitura em tempo real.
   - `ConfirmActionIsland.tsx` — Modal acessível de confirmação para ações destrutivas.

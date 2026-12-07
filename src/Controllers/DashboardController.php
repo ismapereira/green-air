@@ -4,6 +4,7 @@ namespace GreenAir\Controllers;
 use GreenAir\Core\Request;
 use GreenAir\Models\User;
 use GreenAir\Models\Badge;
+use GreenAir\Models\TreeFollower;
 use GreenAir\Services\UploadService;
 use GreenAir\Services\AuthService;
 use GreenAir\Services\StatsService;
@@ -30,6 +31,7 @@ class DashboardController extends Controller
         $freshUser = $userModel->findWithLevel($userId) ?? $user;
         $totalTrees = $userModel->countTrees($userId);
         $myTrees = $userModel->getUserTrees($userId, 12);
+        $followedTrees = (new TreeFollower())->getFollowedTreesByUser($userId, 8);
 
         $badgeModel = new Badge();
         $recentBadges = $badgeModel->getUserBadges($userId);
@@ -41,8 +43,9 @@ class DashboardController extends Controller
             'pageTitle'    => 'Meu Painel — Green Air',
             'user'         => $freshUser,
             'totalTrees'   => $totalTrees,
-            'myTrees'      => $myTrees,
-            'recentBadges' => array_slice($recentBadges, 0, 4),
+            'myTrees'       => $myTrees,
+            'followedTrees' => $followedTrees,
+            'recentBadges'  => array_slice($recentBadges, 0, 4),
             'totalBadges'  => count($recentBadges),
             'nextLevel'    => $nextLevel,
         ]);

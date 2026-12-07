@@ -148,5 +148,9 @@ test.describe('Green Air — Autenticação e Recuperação de Senha', () => {
         expect(climate.status()).toBe(200);
         const climateJson = await climate.json();
         expect(climateJson.success).toBe(true);
+
+        const report = await request.get('./estatisticas/relatorio');
+        expect(report.status()).toBe(200);
+        expect(await report.text()).toContain('Boletim Técnico');
     });
 });

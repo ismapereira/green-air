@@ -4,6 +4,7 @@ namespace GreenAir\Controllers\Admin;
 use GreenAir\Controllers\Controller;
 use GreenAir\Core\Request;
 use GreenAir\Models\Notification;
+use GreenAir\Models\TreeFollower;
 use GreenAir\Models\TreeHistory;
 use GreenAir\Models\TreeSuggestion;
 use GreenAir\Models\User;
@@ -122,6 +123,13 @@ class AdminSuggestionsController extends Controller
             if ($response !== '') {
                 $msg .= " Resposta da curadoria: {$response}";
             }
+            // Notifica guardiões que apadrinham esta árvore sobre a observação aprovada
+            (new TreeFollower())->notifyFollowers(
+                (int) $item['tree_id'],
+                'Nova nota aprovada em ' . specimen_code((int) $item['tree_id']),
+                'Uma atualização comunitária foi aprovada para a árvore ' . specimen_code((int) $item['tree_id']) . '.',
+                (int) $item['user_id']
+            );
             $notifModel->create((int) $sug['user_id'], 'suggestion', 'Atualização na sua sugestão', $msg, 'comunidade/sugestoes');
 
             if (in_array($newStatus, ['accepted', 'implemented'], true)) {
@@ -172,6 +180,13 @@ class AdminSuggestionsController extends Controller
                 null,
                 null,
                 (string) $item['suggestion']
+            );
+            // Notifica guardiões que apadrinham esta árvore sobre a observação aprovada
+            (new TreeFollower())->notifyFollowers(
+                (int) $item['tree_id'],
+                'Nova nota aprovada em ' . specimen_code((int) $item['tree_id']),
+                'Uma atualização comunitária foi aprovada para a árvore ' . specimen_code((int) $item['tree_id']) . '.',
+                (int) $item['user_id']
             );
             $notifModel->create(
                 (int) $item['user_id'],

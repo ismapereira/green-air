@@ -1,4 +1,4 @@
-# Green Air v5.0 — Atlas Colaborativo de Árvores Urbanas
+# Green Air v5.1 — Atlas Colaborativo de Árvores Urbanas
 
 <div align="center">
 
@@ -20,8 +20,9 @@ Green Air conecta cidadãos, pesquisadores e gestores públicos para mapear, ide
 - **Homepage Editorial ("Herbário Contemporâneo"):** apresentação do acervo vivo, barra de telemetria animada e espécimes recém-catalogados.
 - **Mapa Interativo Avançado (`/mapa`):** marcadores coloridos por estado de conservação, camadas 100% gratuitas sem chave de API (**Atlas Claro OSM Editorial**, **Cartográfico Esri** e **Satélite Esri**), camada nativa de **Mapa de Calor (*Heatmap*)**, filtro rápido **Risco / Poda** para gestão municipal, busca de árvores e endereços (Nominatim), filtro espacial por **Viewport Bounding Box ("Buscar nesta área")**, pílula de **Clima & Qualidade do Ar**, localização GPS, painel lateral/mobile recolhível e prévia rápida do espécime.
 - **Catálogo Botânico (`/arvores`):** galeria pesquisável, filtrável por espécie, status e porte, ordenável e paginada com **thumbnails WebP (`400px`)** de carregamento leve.
-- **Ficha Botânica (`/arvore/{id}`):** código editorial (`#GA-0001`), fotografia com Lightbox em tela cheia, **Prontuário Fitossanitário** (linha do tempo de status + fotos comparativas), mini-mapa interativo com botão de rotas e cópia de coordenadas, **Sugestões Colaborativas de Atualização** (`tree_suggestions`) e metadados ricos **Open Graph + JSON-LD** para SEO e redes sociais.
-- **Estatísticas, Clima & Dados Abertos (`/estatisticas`):** monitor microclimático e de qualidade do ar (**OpenWeather** com fallback automático gratuito **Open-Meteo**), gráficos Chart.js interativos, estimativas de sequestro de CO₂, cobertura de sombra e taxa de saúde arbórea, com download direto em **CSV (UTF-8)** e **GeoJSON (RFC 7946)**.
+- **Ficha Botânica (`/arvore/{id}`), Placa QR Code (`/arvore/{id}/placa`) & Apadrinhamento:** código editorial (`#GA-0001`), fotografia com Lightbox em tela cheia, **Prontuário Fitossanitário** (linha do tempo de status + fotos comparativas), **Placa Botânica imprimível com QR Code vetorial SVG** (3 formatos), botão **Acompanhar / Apadrinhar Árvore** com alertas automáticos, mini-mapa interativo e metadados ricos **Open Graph + JSON-LD**.
+- **Estatísticas, Boletim PDF, Clima & Dados Abertos (`/estatisticas` e `/estatisticas/relatorio`):** monitor microclimático e de qualidade do ar (**OpenWeather** com fallback automático gratuito **Open-Meteo**), gráficos Chart.js interativos, **Boletim Executivo imprimível** com fila prioritária de manejo urbano (risco/doentes/poda) e exportação em **CSV (UTF-8)** e **GeoJSON (RFC 7946)**.
+- **Perfis Públicos de Guardiões (`/guardiao/{id}`):** vitrine compartilhável com impacto individual (CO₂/ano, área de copa, espécies descobertas), medalhas conquistadas e árvores catalogadas/apadrinhadas.
 
 ### Conta, Gamificação & Comunidade
 - **Autenticação Segura, Rate Limiting Atômico & Recuperação de Senha:** login com bloqueio contra força bruta, rate limiting atômico (`flock` + GC automático via `RateLimitService` e `RateLimitMiddleware`) protegendo `/esqueci-senha`, `/registro`, sugestões e IA de espécies (HTTP 429 + `Retry-After`), proteção CSRF automática, prevenção contra session fixation e fluxo `/esqueci-senha` + `/redefinir-senha/{token}` via SMTP.
@@ -31,7 +32,7 @@ Green Air conecta cidadãos, pesquisadores e gestores públicos para mapear, ide
 - **Comunidade (`/comunidade/sugestoes`):** envio de propostas de espécies e melhorias + vitrine de sugestões aceitas/implementadas.
 
 ### Painel Administrativo Unificado (`/admin`) & CI/CD
-- Layout dedicado com sidebar editorial unificada para gestão de **Árvores (com Lixeira Soft-Delete e Restauração)**, **Espécies**, **Status de Conservação**, **Usuários**, **Central de Moderação** (sugestões da comunidade + atualizações de árvores) e **Trilha de Auditoria (`/admin/auditoria`)**, além de **CI automático (`.github/workflows/ci.yml`)** e **Deploy FTP automático para InfinityFree (`.github/workflows/deploy.yml`)**.
+- Layout dedicado com sidebar editorial unificada para gestão de **Árvores (com Lixeira Soft-Delete e Restauração)**, **Espécies**, **Status de Conservação**, **Usuários**, **Central de Moderação**, **Importador em Lote CSV/GeoJSON (`/admin/importar`)**, **Trilha de Auditoria (`/admin/auditoria`)** e **Diagnóstico & Manutenção sem SSH (`/admin/sistema` com migrations e backfill WebP)**, além de **CI automático (`.github/workflows/ci.yml`)** e **Deploy FTP automático para InfinityFree (`.github/workflows/deploy.yml`)**.
 
 ---
 

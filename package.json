@@ -1,6 +1,6 @@
 {
     "name": "green-air",
-    "version": "5.0.0",
+    "version": "5.1.0",
     "description": "Plataforma open-source de georreferenciamento e catalogação de árvores urbanas",
     "private": true,
     "type": "module",
@@ -19,6 +19,7 @@
         "leaflet": "^1.9.4",
         "leaflet.markercluster": "^1.5.3",
         "lucide-react": "^0.475.0",
+        "qrcode": "^1.5.4",
         "react": "^19.0.0",
         "react-dom": "^19.0.0"
     },

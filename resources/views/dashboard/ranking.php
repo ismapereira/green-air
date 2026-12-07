@@ -66,7 +66,9 @@ $topThree = array_slice($contributors, 0, 3);
                     <?php endif; ?>
 
                     <h2 class="mt-3 font-display text-lg font-semibold text-ink-950">
-                        <?= e($person['name']) ?>
+                        <a href="<?= url('guardiao/' . $person['id']) ?>" class="hover:text-canopy-800 hover:underline">
+                            <?= e($person['name']) ?>
+                        </a>
                     </h2>
                     <p class="text-xs font-medium text-canopy-700"><?= e($person['level_name'] ?? 'Bronze') ?></p>
 
@@ -105,7 +107,9 @@ $topThree = array_slice($contributors, 0, 3);
                                     #<?= $idx + 1 ?>
                                 </td>
                                 <td class="px-5 py-3.5 font-semibold text-ink-950">
-                                    <?= e($person['name']) ?>
+                                    <a href="<?= url('guardiao/' . $person['id']) ?>" class="hover:text-canopy-800 hover:underline">
+                                        <?= e($person['name']) ?>
+                                    </a>
                                     <?php if ($isMe): ?>
                                         <span class="ml-1.5 rounded-full bg-canopy-900 px-2 py-0.5 text-[10px] font-semibold text-canvas">Você</span>
                                     <?php endif; ?>

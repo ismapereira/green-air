@@ -4,6 +4,20 @@ Todas as mudanças notáveis do projeto são documentadas neste arquivo.
 
 O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [5.1.0] — 2026-12-06
+
+### Operação Sem SSH, Placas QR Botânicas, Guardiões/Apadrinhamento, Importador em Lote e Boletim PDF
+
+#### Adicionado
+- **Painel de Diagnóstico & Manutenção (`/admin/sistema`) + Backfill WebP:** `MigrationService` (engine idempotente reutilizada por CLI e Web), `SystemDiagnosticsService`, `AdminSystemController` e tela `/admin/sistema` com status de PHP/extensões/pastas/migrations, botão **"Aplicar Migrations Pendentes"**, limpeza de cache e **geração em lote de thumbnails WebP (`400px`)** para fotos antigas — ideal para hospedagem compartilhada sem SSH (InfinityFree).
+- **Placa Botânica com QR Code Imprimível (`/arvore/{id}/placa`):** nova ilha React `BotanicalPlateIsland` com geração local/offline de QR Code vetorial SVG (`qrcode`), 3 formatos de impressão (*Etiqueta 10×15*, *Placa Parque A5*, *Cartaz Escola A4*), download SVG e folha `@media print`.
+- **Perfil Público de Guardião (`/guardiao/{id}`) & Apadrinhar Árvore:** `GuardianController` exibindo impacto ecológico individual (CO₂/ano, sombra, espécies distintas), medalhas e acervo (sem expor e-mail); tabela aditiva `tree_followers` (`database/migrations/2026_12_06_v5_1_community.sql`), `TreeFollower` model, endpoint `POST /api/arvore/{id}/acompanhar` e notificações automáticas aos apadrinhadores em mudanças de status, novas fotos ou observações aprovadas.
+- **Importador em Lote CSV / GeoJSON (`/admin/importar`):** `ImportService` e `AdminImportController` com suporte a CSV (`;` Excel PT-BR e `,`) e GeoJSON RFC 7946, pré-validação (*dry-run*), criação opcional de espécies novas, modelos prontos para download (`/admin/importar/modelo`), placeholder SVG botânico (`tree_photo_url`) e persistência transacional auditada.
+- **Boletim Executivo / Relatório Técnico Imprimível (`/estatisticas/relatorio`):** `PublicController::report()` gerando relatório A4 pronto para PDF com KPIs ecológicos, monitor climático e **Fila Prioritária de Manejo Urbano** (ordenando Risco de Queda → Doente → Necessita Poda) com filtros por bairro/espécie e links GPS.
+- **Novos Testes Unitários:** `tests/Unit/ImportAndSystemTest.php` cobrindo importação CSV PT-BR, GeoJSON RFC 7946 e backfill WebP em lote.
+
+---
+
 ## [5.0.0] — 2026-12-06
 
 ### Evolução Completa — Modo Campo PWA, EXIF/WebP, IA Botânica, Heatmap, Prontuário, Clima/AQI, Auditoria e CI

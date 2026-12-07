@@ -301,3 +301,20 @@
 .animate-fade-up {
     animation: ga-fade-up 240ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
+
+/* Estilos dedicados para impressão limpa A4/PDF (Placas Botânicas QR e Boletim Executivo) */
+@media print {
+    header,
+    footer,
+    [data-island="navbar"],
+    [data-island="toast-host"] {
+        display: none !important;
+    }
+
+    body {
+        background: #FFFFFF !important;
+        color: #111614 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+}
