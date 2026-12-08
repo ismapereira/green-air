@@ -83,6 +83,27 @@ $initials = mb_strtoupper(mb_substr(trim((string) $user['name']), 0, 2));
 
 <!-- Conteúdo do Painel -->
 <section class="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6 lg:px-8">
+    <?php if (isset($emailVerified) && !$emailVerified): ?>
+        <div class="flex flex-col items-start justify-between gap-4 rounded-2xl border border-amber-300 bg-amber-50 p-5 sm:flex-row sm:items-center">
+            <div class="flex items-start gap-3">
+                <span class="mt-0.5 text-amber-700"><?= icon('mail', 'w-5 h-5') ?></span>
+                <div>
+                    <p class="text-sm font-semibold text-amber-950">Confirme seu endereço de e-mail</p>
+                    <p class="mt-0.5 text-xs text-amber-900/85">
+                        Enviamos um link de confirmação para <strong><?= e($user['email']) ?></strong>. Confirmar seu e-mail protege sua conta e libera todos os recursos de colaboração.
+                    </p>
+                </div>
+            </div>
+            <form method="POST" action="<?= url('verificar-email/reenviar') ?>" class="shrink-0">
+                <input type="hidden" name="_csrf" value="<?= e($csrfToken ?? '') ?>">
+                <button type="submit"
+                        class="rounded-xl bg-amber-900 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-800">
+                    Reenviar confirmação
+                </button>
+            </form>
+        </div>
+    <?php endif; ?>
+
     <!-- Métricas e Atalhos -->
     <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <div class="plate-card rounded-2xl p-5">

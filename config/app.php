@@ -51,12 +51,16 @@ define('SESSION_LIFETIME', 7200); // 2 horas
 define('SESSION_NAME', 'GREENAIR_SID');
 
 // ============================================================
-// APIs externas (Clima + Identificação Botânica Assistida por IA)
+// APIs externas (Clima + Identificação Botânica Assistida por IA + Google OAuth)
 // ============================================================
 define('OPENWEATHER_API_KEY', env('OPENWEATHER_API_KEY', ''));
 define('OPENWEATHER_CITY', env('OPENWEATHER_CITY', 'São Paulo'));
 define('PLANTNET_API_KEY', env('PLANTNET_API_KEY', ''));
 define('GEMINI_API_KEY', env('GEMINI_API_KEY', ''));
+define('GOOGLE_CLIENT_ID', env('GOOGLE_CLIENT_ID', ''));
+define('GOOGLE_CLIENT_SECRET', env('GOOGLE_CLIENT_SECRET', ''));
+define('GOOGLE_REDIRECT_URI', env('GOOGLE_REDIRECT_URI', ''));
+define('REQUIRE_EMAIL_VERIFICATION', (bool) env('REQUIRE_EMAIL_VERIFICATION', false));
 
 // ============================================================
 // Cache

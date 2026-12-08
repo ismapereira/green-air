@@ -193,13 +193,42 @@ $thumbPct = $thumbs['total'] > 0 ? (int) round(($thumbs['with_thumb'] / $thumbs[
                         <?= $diag['integrations']['gemini'] ? 'Ativa' : 'Opcional' ?>
                     </span>
                 </li>
+                <?php
+                $mailDriver = (string) ($diag['integrations']['mail_driver'] ?? 'preview');
+                $mailLabel = match ($mailDriver) {
+                    'brevo'  => 'Brevo API (HTTP)',
+                    'resend' => 'Resend API (HTTP)',
+                    'smtp'   => 'SMTP Tradicional',
+                    default  => 'Preview em log',
+                };
+                ?>
                 <li class="flex items-center justify-between rounded-lg bg-canvas px-3 py-2">
-                    <span class="text-ink-800">E-mail SMTP</span>
-                    <span class="font-semibold <?= $diag['integrations']['smtp'] ? 'text-status-healthy' : 'text-amber-700' ?>">
-                        <?= $diag['integrations']['smtp'] ? 'Configurado' : 'Preview em log' ?>
+                    <span class="text-ink-800">E-mail Transacional</span>
+                    <span class="font-semibold <?= $mailDriver !== 'preview' ? 'text-status-healthy' : 'text-amber-700' ?>">
+                        <?= e($mailLabel) ?>
+                    </span>
+                </li>
+                <li class="flex items-center justify-between rounded-lg bg-canvas px-3 py-2">
+                    <span class="text-ink-800">Google OAuth 2.0</span>
+                    <span class="font-semibold <?= !empty($diag['integrations']['google_oauth']) ? 'text-status-healthy' : 'text-ink-400' ?>">
+                        <?= !empty($diag['integrations']['google_oauth']) ? 'Ativo' : 'Opcional (.env)' ?>
+                    </span>
+                </li>
+                <li class="flex items-center justify-between rounded-lg bg-canvas px-3 py-2">
+                    <span class="text-ink-800">Verificação E-mail</span>
+                    <span class="font-semibold text-canopy-800">
+                        <?= !empty($diag['integrations']['require_verify']) ? 'Estrita' : 'Suave (Banner)' ?>
                     </span>
                 </li>
             </ul>
+            <?php if (!empty($diag['integrations']['google_callback'])): ?>
+                <div class="mt-3 rounded-lg border border-stone-line bg-canvas p-2.5">
+                    <p class="text-[10px] font-bold uppercase tracking-wider text-ink-400">Callback URI (Google Console)</p>
+                    <p class="mt-0.5 break-all font-mono text-[10px] text-ink-700">
+                        <?= e($diag['integrations']['google_callback']) ?>
+                    </p>
+                </div>
+            <?php endif; ?>
         </div>
     </div>
 </div>

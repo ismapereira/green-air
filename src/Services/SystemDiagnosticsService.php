@@ -84,10 +84,13 @@ class SystemDiagnosticsService
             'cache_kb'        => round($cacheBytes / 1024, 1),
             'thumbs'          => $thumbStats,
             'integrations'    => [
-                'openweather' => defined('OPENWEATHER_API_KEY') && OPENWEATHER_API_KEY !== '',
-                'plantnet'    => defined('PLANTNET_API_KEY') && PLANTNET_API_KEY !== '',
-                'gemini'      => defined('GEMINI_API_KEY') && GEMINI_API_KEY !== '',
-                'smtp'        => (string) env('MAIL_USERNAME', '') !== '' && (string) env('MAIL_PASSWORD', '') !== '',
+                'openweather'     => defined('OPENWEATHER_API_KEY') && OPENWEATHER_API_KEY !== '',
+                'plantnet'        => defined('PLANTNET_API_KEY') && PLANTNET_API_KEY !== '',
+                'gemini'          => defined('GEMINI_API_KEY') && GEMINI_API_KEY !== '',
+                'mail_driver'     => (new MailService())->activeDriver(),
+                'google_oauth'    => (new GoogleAuthService())->isConfigured(),
+                'google_callback' => (new GoogleAuthService())->getRedirectUri(),
+                'require_verify'  => defined('REQUIRE_EMAIL_VERIFICATION') && REQUIRE_EMAIL_VERIFICATION,
             ],
         ];
     }

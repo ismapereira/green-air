@@ -1,4 +1,4 @@
-# Banco de Dados — Green Air v5.1
+# Banco de Dados — Green Air v5.2
 
 > **Compatibilidade:** O schema `green_air` da v3.x/v4.x foi 100% preservado sem migrações destrutivas. Na v5.1, execute `php database/migrate.php` — ou clique em **"Aplicar Migrations Pendentes"** diretamente em `/admin/sistema` (sem SSH!) — para criar de forma idempotente `idx_trees_lat_lng`, soft-delete (`trees.deleted_at`, `trees.deleted_by`), `tree_history`, `audit_logs` e `tree_followers`. Mesmo antes da migration, todos os models degradam graciosamente sem erros.
 
@@ -135,6 +135,11 @@ Relacionamento de apadrinhamento/acompanhamento de árvores para envio automáti
 | user_id    | INT       | Guardião acompanhando (`users.id`)          |
 | tree_id    | INT       | Árvore acompanhada (`trees.id`)             |
 | created_at | TIMESTAMP | Data de início do acompanhamento            |
+
+### `email_verifications` e Colunas OAuth em `users` (v5.2 — Aditiva)
+- `users.google_id` (`VARCHAR(64) NULL UNIQUE`): identificador OpenID Connect (`sub`) do Google.
+- `users.email_verified_at` (`TIMESTAMP NULL`): data de confirmação do e-mail (backfill automático para contas legadas).
+- `email_verifications` (`id`, `user_id`, `token_hash` SHA-256, `expires_at`, `created_at`): tokens de uso único válidos por 24h.
 
 ### Índices de Performance
 

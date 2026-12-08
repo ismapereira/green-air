@@ -55,8 +55,10 @@ O workflow [.github/workflows/deploy.yml](../.github/workflows/deploy.yml) publi
 5. **Proteção de dados em produção:** o workflow exclui explicitamente `.env`, `uploads/**`, `storage/cache/**` e `storage/logs/**` para nunca sobrescrever credenciais nem apagar fotos enviadas pelos usuários.
 
 ### Checklist único no painel da InfinityFree
-- Crie o arquivo `/htdocs/.env` com `APP_ENV=production`, `APP_DEBUG=false` e as credenciais MySQL fornecidas pelo painel da InfinityFree (e opcionalmente `MAIL_*`, `OPENWEATHER_API_KEY`, `PLANTNET_API_KEY` ou `GEMINI_API_KEY`).
-- No **phpMyAdmin** da InfinityFree, selecione o banco da hospedagem e importe [database/migrations/2026_12_06_v5_evolution.sql](../database/migrations/2026_12_06_v5_evolution.sql) (idempotente — pode ser importado sem risco sobre dados existentes).
+- Crie o arquivo `/htdocs/.env` com `APP_ENV=production`, `APP_DEBUG=false` e as credenciais MySQL da InfinityFree.
+- **E-mail na InfinityFree gratuita (recomendado):** preencha `BREVO_API_KEY` (grátis, 300/dia via HTTPS `443`) + `MAIL_FROM_ADDRESS` no `.env` (`MAIL_DRIVER=auto` ativa automaticamente sem depender de porta SMTP).
+- **Login com Google (opcional, 100% gratuito):** no Google Cloud Console, crie credenciais OAuth 2.0 (Aplicativo da Web), adicione a URI de redirecionamento exibida em `/admin/sistema` (`https://seu-dominio/auth/google/callback`) e preencha `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` no `.env`.
+- Acesse `/admin/sistema` logado como administrador e clique em **"Aplicar Pendentes"** para executar automaticamente todas as migrations sem precisar abrir o phpMyAdmin.
 
 ---
 

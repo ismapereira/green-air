@@ -11,7 +11,136 @@ use PDO;
 class User extends Model
 {
     protected string $table = 'users';
-    protected array $fillable = ['name', 'email', 'password', 'photo', 'role', 'level_id', 'points'];
+    protected array $fillable = ['name', 'email', 'google_id', 'email_verified_at', 'password', 'photo', 'role', 'level_id', 'points'];
+
+    private static ?bool $hasGoogleIdCol = null;
+    private static ?bool $hasEmailVerifiedCol = null;
+
+    /**
+     * Verifica se a coluna users.google_id já existe no banco
+     */
+    public function hasGoogleColumn(): bool
+    {
+        if (self::$hasGoogleIdCol !== null) {
+            return self::$hasGoogleIdCol;
+        }
+        try {
+            $stmt = $this->db->query("SHOW COLUMNS FROM users LIKE 'google_id'");
+            self::$hasGoogleIdCol = (bool) $stmt->fetchColumn();
+        } catch (\Throwable) {
+            self::$hasGoogleIdCol = false;
+        }
+        return self::$hasGoogleIdCol;
+    }
+
+    /**
+     * Verifica se a coluna users.email_verified_at já existe no banco
+     */
+    public function hasEmailVerifiedColumn(): bool
+    {
+        if (self::$hasEmailVerifiedCol !== null) {
+            return self::$hasEmailVerifiedCol;
+        }
+        try {
+            $stmt = $this->db->query("SHOW COLUMNS FROM users LIKE 'email_verified_at'");
+            self::$hasEmailVerifiedCol = (bool) $stmt->fetchColumn();
+        } catch (\Throwable) {
+            self::$hasEmailVerifiedCol = false;
+        }
+        return self::$hasEmailVerifiedCol;
+    }
+
+    /**
+     * Busca usuário pelo identificador único do Google (OpenID sub)
+     */
+    public function findByGoogleId(string $googleId): ?array
+    {
+        if (!$this->hasGoogleColumn() || trim($googleId) === '') {
+            return null;
+        }
+        return $this->fetchOne(
+            "SELECT u.*, ul.name AS level_name
+             FROM users u
+             JOIN user_levels ul ON u.level_id = ul.id
+             WHERE u.google_id = :gid LIMIT 1",
+            ['gid' => trim($googleId)]
+        );
+    }
+
+    /**
+     * Cria conta nova autenticada via Google OAuth (e-mail já verificado + senha aleatória forte)
+     */
+    public function createFromGoogle(string $name, string $email, string $googleId): int|false
+    {
+        $randomPass = password_hash(bin2hex(random_bytes(32)), PASSWORD_BCRYPT);
+
+        if ($this->hasGoogleColumn() && $this->hasEmailVerifiedColumn()) {
+            $sql = "INSERT INTO users (name, email, google_id, email_verified_at, password, level_id)
+                    VALUES (:name, :email, :gid, NOW(), :password, 1)";
+            $stmt = $this->db->prepare($sql);
+            $ok = $stmt->execute([
+                'name'     => mb_substr($name, 0, 100),
+                'email'    => mb_strtolower(trim($email)),
+                'gid'      => mb_substr($googleId, 0, 64),
+                'password' => $randomPass,
+            ]);
+            return $ok ? (int) $this->db->lastInsertId() : false;
+        }
+
+        // Fallback gracioso caso a migration v5.2 ainda não tenha rodado
+        return $this->create([
+            'name'     => mb_substr($name, 0, 100),
+            'email'    => mb_strtolower(trim($email)),
+            'password' => bin2hex(random_bytes(16)),
+        ]);
+    }
+
+    /**
+     * Vincula google_id a uma conta existente com e-mail confirmado e marca como verificado
+     */
+    public function linkGoogleAccount(int $userId, string $googleId): bool
+    {
+        if (!$this->hasGoogleColumn()) {
+            return false;
+        }
+        if ($this->hasEmailVerifiedColumn()) {
+            return $this->execute(
+                "UPDATE users
+                 SET google_id = :gid, email_verified_at = COALESCE(email_verified_at, NOW())
+                 WHERE id = :id",
+                ['gid' => mb_substr($googleId, 0, 64), 'id' => $userId]
+            );
+        }
+        return $this->execute(
+            "UPDATE users SET google_id = :gid WHERE id = :id",
+            ['gid' => mb_substr($googleId, 0, 64), 'id' => $userId]
+        );
+    }
+
+    /**
+     * Marca o endereço de e-mail do usuário como verificado
+     */
+    public function markEmailVerified(int $userId): bool
+    {
+        if (!$this->hasEmailVerifiedColumn()) {
+            return true;
+        }
+        return $this->execute(
+            "UPDATE users SET email_verified_at = NOW() WHERE id = :id",
+            ['id' => $userId]
+        );
+    }
+
+    /**
+     * Informa se o registro de usuário possui e-mail confirmado (true por padrão antes da migration)
+     */
+    public function isUserEmailVerified(array $user): bool
+    {
+        if (!$this->hasEmailVerifiedColumn()) {
+            return true;
+        }
+        return !empty($user['email_verified_at']);
+    }
 
     /**
      * Busca um usuário pelo e-mail

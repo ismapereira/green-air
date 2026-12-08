@@ -4,6 +4,19 @@ Todas as mudanças notáveis do projeto são documentadas neste arquivo.
 
 O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [5.2.0] — 2026-12-07
+
+### Login Social Google OAuth 2.0, Verificação de E-mail & Drivers HTTP Brevo/Resend
+
+#### Adicionado
+- **E-mail Transacional via API HTTP (`src/Services/MailService.php`):** suporte nativo a **Brevo API v3** (`BREVO_API_KEY`, 300 e-mails/dia grátis) e **Resend API** (`RESEND_API_KEY`, 100/dia grátis) via HTTPS porta `443` — contornando bloqueios de SMTP em hospedagens gratuitas como a InfinityFree — com detecção automática (`MAIL_DRIVER=auto`) e fallback SMTP/preview local.
+- **Login Social com Google OAuth 2.0 (`src/Services/GoogleAuthService.php`):** cliente OpenID Connect leve em PHP puro (`cURL`, zero dependência pesada no Composer), escopos gratuitos `openid email profile`, validação `state` em tempo constante (`hash_equals`), exigência de `email_verified === true` contra *account takeover*, rotas `/auth/google` e `/auth/google/callback` e botões *"Continuar com Google"* em `/login` e `/registro`.
+- **Verificação de E-mail Configurável (`src/Models/EmailVerification.php`, `src/Middleware/VerifiedMiddleware.php`):** tokens `SHA-256` de uso único (validade 24h), rotas `/verificar-email/{token}` e `POST /verificar-email/reenviar` (com rate limit `3/15min`), banner discreto no `/painel` e modo estrito opcional via `REQUIRE_EMAIL_VERIFICATION=true` no `.env`. Contas pré-existentes e contas Google já entram verificadas.
+- **Migration Aditiva v5.2 (`database/migrations/2026_12_07_v5_2_oauth_verification.sql` + `MigrationService`):** adiciona `users.google_id`, `uk_users_google_id`, `users.email_verified_at` (com backfill automático das contas legadas) e tabela `email_verifications`.
+- **Diagnóstico Expandido em `/admin/sistema` & Testes Unitários (`tests/Unit/OAuthAndMailDriversTest.php`):** exibe driver ativo de e-mail, status e Callback URI do Google OAuth prontos para copiar, além de testes completos de OAuth, Brevo/Resend e tokens SHA-256.
+
+---
+
 ## [5.1.0] — 2026-12-06
 
 ### Operação Sem SSH, Placas QR Botânicas, Guardiões/Apadrinhamento, Importador em Lote e Boletim PDF

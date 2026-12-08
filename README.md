@@ -1,4 +1,4 @@
-# Green Air v5.1 — Atlas Colaborativo de Árvores Urbanas
+# Green Air v5.2 — Atlas Colaborativo de Árvores Urbanas
 
 <div align="center">
 
@@ -25,7 +25,7 @@ Green Air conecta cidadãos, pesquisadores e gestores públicos para mapear, ide
 - **Perfis Públicos de Guardiões (`/guardiao/{id}`):** vitrine compartilhável com impacto individual (CO₂/ano, área de copa, espécies descobertas), medalhas conquistadas e árvores catalogadas/apadrinhadas.
 
 ### Conta, Gamificação & Comunidade
-- **Autenticação Segura, Rate Limiting Atômico & Recuperação de Senha:** login com bloqueio contra força bruta, rate limiting atômico (`flock` + GC automático via `RateLimitService` e `RateLimitMiddleware`) protegendo `/esqueci-senha`, `/registro`, sugestões e IA de espécies (HTTP 429 + `Retry-After`), proteção CSRF automática, prevenção contra session fixation e fluxo `/esqueci-senha` + `/redefinir-senha/{token}` via SMTP.
+- **Autenticação Segura, Google OAuth 2.0, Verificação de E-mail & E-mail HTTP (Brevo/Resend):** login tradicional com bloqueio contra força bruta + **Login em 1 clique com Google OAuth 2.0** (puro PHP cURL, zero bloat), **Verificação de E-mail** com tokens SHA-256 (modo suave com banner no painel ou estrito via `REQUIRE_EMAIL_VERIFICATION=true`), rate limiting atômico (`flock` + `RateLimitMiddleware`) e `MailService` multi-driver (**Brevo HTTP**, **Resend HTTP** porta `443` compatível com InfinityFree gratuita e **SMTP**).
 - **Estúdio de Cadastro/Edição (`/cadastrar-arvore`) & Modo Campo PWA Offline-First:** captura de GPS, **extração automática de GPS via EXIF da foto**, **sanitização de metadados EXIF + geração de thumbnails WebP (`400px`) via GD**, **identificação assistida de espécies por foto (Pl@ntNet / Gemini Vision)**, geocodificação reversa automática e **fila Offline-First em IndexedDB** com Service Worker (`/sw.js`, `/manifest.webmanifest`) e sincronização automática ao retomar o sinal.
 - **Painel do Contribuidor (`/painel`), Perfil (`/perfil`), Conquistas (`/badges`) e Ranking (`/ranking`):** progresso de nível, barra de progresso real por critério de conquista e gestão das próprias árvores (incluindo exclusão segura com modal de confirmação).
 - **Notificações Interativas (`/notificacoes` + Sino na Navbar):** leitura individual e em massa via AJAX sem recarregar a página.

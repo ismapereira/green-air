@@ -70,10 +70,11 @@ class App
     private function executeMiddleware(string $spec): void
     {
         $middlewares = [
-            'csrf'  => \GreenAir\Middleware\CsrfMiddleware::class,
-            'auth'  => \GreenAir\Middleware\AuthMiddleware::class,
-            'admin' => \GreenAir\Middleware\AdminMiddleware::class,
-            'rate'  => \GreenAir\Middleware\RateLimitMiddleware::class,
+            'csrf'     => \GreenAir\Middleware\CsrfMiddleware::class,
+            'auth'     => \GreenAir\Middleware\AuthMiddleware::class,
+            'admin'    => \GreenAir\Middleware\AdminMiddleware::class,
+            'rate'     => \GreenAir\Middleware\RateLimitMiddleware::class,
+            'verified' => \GreenAir\Middleware\VerifiedMiddleware::class,
         ];
 
         $name = $spec;

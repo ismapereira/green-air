@@ -87,7 +87,83 @@ class AuthService
         $user = $this->userModel->findWithLevel($userId);
         $this->createSession($user);
 
-        return ['success' => true, 'message' => 'Conta criada com sucesso! Bem-vindo ao Green Air.'];
+        return [
+            'success' => true,
+            'message' => 'Conta criada com sucesso! Bem-vindo ao Green Air.',
+            'user'    => $user,
+        ];
+    }
+
+    /**
+     * Autentica ou cria conta via Google OAuth 2.0 com prevenção contra Account Takeover
+     * Só vincula conta existente pelo e-mail se o Google confirmar email_verified === true
+     *
+     * @param array{google_id: string, email: string, email_verified: bool, name: string} $profile
+     * @return array{success: bool, message: string, user?: array, is_new?: bool}
+     */
+    public function authenticateWithGoogle(array $profile): array
+    {
+        $googleId = (string) ($profile['google_id'] ?? '');
+        $email    = mb_strtolower(trim((string) ($profile['email'] ?? '')));
+        $verified = !empty($profile['email_verified']);
+        $name     = trim((string) ($profile['name'] ?? 'Guardião'));
+
+        if ($googleId === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return ['success' => false, 'message' => 'Não foi possível validar seus dados junto ao Google.'];
+        }
+
+        // 1. Conta já vinculada pelo google_id
+        $existingByGoogle = $this->userModel->findByGoogleId($googleId);
+        if ($existingByGoogle) {
+            $this->createSession($existingByGoogle);
+            return [
+                'success' => true,
+                'message' => 'Bem-vindo de volta ao Green Air!',
+                'user'    => $existingByGoogle,
+                'is_new'  => false,
+            ];
+        }
+
+        // 2. Exige e-mail verificado pelo Google antes de vincular ou criar conta
+        if (!$verified) {
+            return [
+                'success' => false,
+                'message' => 'Sua conta Google precisa ter o e-mail verificado para entrar no Green Air.',
+            ];
+        }
+
+        // 3. Vincula conta existente pelo mesmo e-mail (seguro pois Google confirmou email_verified)
+        $existingByEmail = $this->userModel->findByEmail($email);
+        if ($existingByEmail) {
+            $this->userModel->linkGoogleAccount((int) $existingByEmail['id'], $googleId);
+            $fresh = $this->userModel->findWithLevel((int) $existingByEmail['id']) ?? $existingByEmail;
+            $this->createSession($fresh);
+            return [
+                'success' => true,
+                'message' => 'Conta Google vinculada com sucesso! Bem-vindo de volta.',
+                'user'    => $fresh,
+                'is_new'  => false,
+            ];
+        }
+
+        // 4. Novo guardião criado em 1 clique pelo Google (já entra com e-mail verificado)
+        $newId = $this->userModel->createFromGoogle($name, $email, $googleId);
+        if (!$newId) {
+            return ['success' => false, 'message' => 'Erro ao criar sua conta com o Google. Tente novamente.'];
+        }
+
+        $fresh = $this->userModel->findWithLevel((int) $newId);
+        if (!$fresh) {
+            return ['success' => false, 'message' => 'Erro ao iniciar sua sessão.'];
+        }
+
+        $this->createSession($fresh);
+        return [
+            'success' => true,
+            'message' => 'Conta criada com sucesso via Google! Bem-vindo ao Green Air.',
+            'user'    => $fresh,
+            'is_new'  => true,
+        ];
     }
 
     /**
@@ -143,13 +219,15 @@ class AuthService
         session_regenerate_id(true);
 
         $_SESSION['user'] = [
-            'id'         => $user['id'],
-            'name'       => $user['name'],
-            'email'      => $user['email'],
-            'photo'      => $user['photo'],
-            'role'       => $user['role'],
-            'level_name' => $user['level_name'] ?? 'Bronze',
-            'points'     => $user['points'],
+            'id'             => $user['id'],
+            'name'           => $user['name'],
+            'email'          => $user['email'],
+            'photo'          => $user['photo'],
+            'role'           => $user['role'],
+            'level_name'     => $user['level_name'] ?? 'Bronze',
+            'points'         => $user['points'],
+            'email_verified' => $this->userModel->isUserEmailVerified($user),
+            'has_google'     => !empty($user['google_id']),
         ];
     }
 

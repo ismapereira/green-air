@@ -1,4 +1,4 @@
-# Índice da Documentação — Green Air v5.1
+# Índice da Documentação — Green Air v5.2
 
 | Documento | Descrição |
 | :--- | :--- |

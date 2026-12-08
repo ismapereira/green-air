@@ -61,12 +61,15 @@ $router->get('/api/estatisticas', [PublicController::class, 'apiStats']);
 $router->get('/api/clima', [ClimateController::class, 'current']);
 
 // ============================================================
-// Autenticação & Recuperação de Senha (SMTP)
+// Autenticação, Google OAuth 2.0, Verificação de E-mail & Recuperação de Senha
 // ============================================================
 $router->get('/login', [AuthController::class, 'loginForm']);
 $router->post('/login', [AuthController::class, 'login']);
 $router->get('/registro', [AuthController::class, 'registerForm']);
 $router->post('/registro', [AuthController::class, 'register']);
+$router->get('/auth/google', [AuthController::class, 'redirectToGoogle']);
+$router->get('/auth/google/callback', [AuthController::class, 'handleGoogleCallback']);
+$router->get('/verificar-email/{token}', [AuthController::class, 'verifyEmail']);
 $router->get('/esqueci-senha', [AuthController::class, 'forgotForm']);
 $router->post('/esqueci-senha', [AuthController::class, 'sendResetLink']);
 $router->get('/redefinir-senha/{token}', [AuthController::class, 'resetForm']);
@@ -78,23 +81,24 @@ $router->post('/logout', [AuthController::class, 'logout']);
 // Rotas Autenticadas (AuthMiddleware)
 // ============================================================
 $router->group(['middleware' => ['auth']], function ($router) {
-    // Painel e Perfil
+    // Painel, Perfil e Reenvio de Verificação de E-mail
     $router->get('/painel', [DashboardController::class, 'index']);
     $router->get('/perfil', [DashboardController::class, 'profileForm']);
     $router->post('/perfil', [DashboardController::class, 'updateProfile']);
+    $router->post('/verificar-email/reenviar', [AuthController::class, 'resendVerification'], ['rate:verify_email,3,900,user']);
 
-    // Estúdio de Árvores (CRUD + Sync Offline PWA)
-    $router->get('/cadastrar-arvore', [TreeCrudController::class, 'create']);
-    $router->post('/cadastrar-arvore', [TreeCrudController::class, 'store']);
-    $router->get('/editar-arvore/{id}', [TreeCrudController::class, 'edit']);
-    $router->post('/editar-arvore/{id}', [TreeCrudController::class, 'update']);
+    // Estúdio de Árvores (CRUD + Sync Offline PWA + gate 'verified' opcional via .env)
+    $router->get('/cadastrar-arvore', [TreeCrudController::class, 'create'], ['verified']);
+    $router->post('/cadastrar-arvore', [TreeCrudController::class, 'store'], ['verified']);
+    $router->get('/editar-arvore/{id}', [TreeCrudController::class, 'edit'], ['verified']);
+    $router->post('/editar-arvore/{id}', [TreeCrudController::class, 'update'], ['verified']);
     $router->post('/excluir-arvore/{id}', [TreeCrudController::class, 'destroy']);
 
     // Identificação Assistida de Espécies por Foto (IA — Pl@ntNet / Gemini Vision)
     $router->post('/api/especies/identificar', [SpeciesAiController::class, 'identify'], ['rate:species_ai,15,3600,user']);
 
     // Monitoramento Colaborativo e Apadrinhamento de Árvores (API AJAX + RateLimitMiddleware)
-    $router->post('/api/arvore/{id}/sugestao', [TreeController::class, 'storeSuggestion'], ['rate:tree_suggestion,10,3600,user']);
+    $router->post('/api/arvore/{id}/sugestao', [TreeController::class, 'storeSuggestion'], ['verified', 'rate:tree_suggestion,10,3600,user']);
     $router->post('/api/arvore/{id}/acompanhar', [TreeController::class, 'toggleFollow'], ['rate:tree_follow,30,3600,user']);
 
     // Gamificação & Conquistas

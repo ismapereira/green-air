@@ -59,6 +59,26 @@ $errors = $errors ?? [];
                 </div>
             <?php endif; ?>
 
+            <?php if (!empty($googleEnabled)): ?>
+                <div class="mt-5">
+                    <a href="<?= url('auth/google') ?>"
+                       class="flex w-full items-center justify-center gap-3 rounded-xl border border-stone-line bg-surface px-4 py-3 text-sm font-semibold text-ink-900 shadow-xs transition-colors hover:border-canopy-300 hover:bg-canvas">
+                        <svg class="h-4.5 w-4.5" viewBox="0 0 24 24" aria-hidden="true">
+                            <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47a5.53 5.53 0 0 1-2.4 3.63v3h3.88c2.27-2.09 3.54-5.17 3.54-8.87z"/>
+                            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.09A12 12 0 0 0 12 24z"/>
+                            <path fill="#FBBC05" d="M5.28 14.29A7.2 7.2 0 0 1 4.9 12c0-.79.14-1.56.38-2.29V6.62H1.29A12 12 0 0 0 0 12c0 1.94.46 3.77 1.29 5.38l3.99-3.09z"/>
+                            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.29 6.62l3.99 3.09C6.23 6.86 8.88 4.75 12 4.75z"/>
+                        </svg>
+                        Cadastrar em 1 clique com Google
+                    </a>
+                    <div class="my-5 flex items-center gap-3 text-[11px] font-mono uppercase tracking-wider text-ink-400">
+                        <span class="h-px flex-1 bg-stone-line"></span>
+                        <span>ou crie com e-mail e senha</span>
+                        <span class="h-px flex-1 bg-stone-line"></span>
+                    </div>
+                </div>
+            <?php endif; ?>
+
             <form method="POST" action="<?= url('registro') ?>" class="mt-6 space-y-4">
                 <input type="hidden" name="_csrf" value="<?= e($csrfToken) ?>">
 

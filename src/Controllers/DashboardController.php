@@ -40,9 +40,10 @@ class DashboardController extends Controller
         $nextLevel = $this->getNextLevelProgress((int) ($freshUser['points'] ?? 0));
 
         $this->view('dashboard.index', [
-            'pageTitle'    => 'Meu Painel — Green Air',
-            'user'         => $freshUser,
-            'totalTrees'   => $totalTrees,
+            'pageTitle'     => 'Meu Painel — Green Air',
+            'user'          => $freshUser,
+            'emailVerified' => $userModel->isUserEmailVerified($freshUser),
+            'totalTrees'    => $totalTrees,
             'myTrees'       => $myTrees,
             'followedTrees' => $followedTrees,
             'recentBadges'  => array_slice($recentBadges, 0, 4),

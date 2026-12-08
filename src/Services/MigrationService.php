@@ -51,6 +51,14 @@ class MigrationService
                 'label'   => 'Tabela tree_followers (Apadrinhar / Acompanhar Árvore)',
                 'applied' => $this->tableExists('tree_followers'),
             ],
+            'users_google_oauth' => [
+                'label'   => 'Coluna users.google_id (Login Social Google OAuth 2.0)',
+                'applied' => $this->columnExists('users', 'google_id'),
+            ],
+            'users_email_verified' => [
+                'label'   => 'Coluna users.email_verified_at + tabela email_verifications',
+                'applied' => $this->columnExists('users', 'email_verified_at') && $this->tableExists('email_verifications'),
+            ],
         ];
     }
 
@@ -123,6 +131,36 @@ class MigrationService
                 UNIQUE KEY uk_follower_tree (user_id, tree_id),
                 INDEX idx_tree_followers_tree (tree_id),
                 INDEX idx_tree_followers_user (user_id)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+            'ok'
+        );
+
+        $results['users.google_id'] = $this->columnExists('users', 'google_id')
+            ? 'já existe'
+            : $this->execStep('ALTER TABLE users ADD COLUMN google_id VARCHAR(64) NULL DEFAULT NULL AFTER email', 'adicionada');
+
+        $results['uk_users_google_id'] = $this->indexExists('users', 'uk_users_google_id')
+            ? 'já existe'
+            : $this->execStep('CREATE UNIQUE INDEX uk_users_google_id ON users (google_id)', 'criado');
+
+        if ($this->columnExists('users', 'email_verified_at')) {
+            $results['users.email_verified_at'] = 'já existe';
+        } else {
+            $this->db->exec('ALTER TABLE users ADD COLUMN email_verified_at TIMESTAMP NULL DEFAULT NULL AFTER google_id');
+            // Backfill de contas pré-existentes para manter acesso imediato após o upgrade
+            $this->db->exec('UPDATE users SET email_verified_at = COALESCE(created_at, NOW()) WHERE email_verified_at IS NULL');
+            $results['users.email_verified_at'] = 'adicionada (contas legadas verificadas)';
+        }
+
+        $results['table email_verifications'] = $this->execStep(
+            "CREATE TABLE IF NOT EXISTS email_verifications (
+                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                user_id INT UNSIGNED NOT NULL,
+                token_hash VARCHAR(64) NOT NULL,
+                expires_at TIMESTAMP NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                INDEX idx_email_verif_user (user_id),
+                INDEX idx_email_verif_token (token_hash)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
             'ok'
         );

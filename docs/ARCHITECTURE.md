@@ -1,4 +1,4 @@
-# Arquitetura — Green Air v5.1
+# Arquitetura — Green Air v5.2
 
 ## Visão Geral (Arquitetura Híbrida PHP 8.2 + Ilhas React 19 / TypeScript)
 
@@ -17,10 +17,10 @@ public/index.php (Front Controller + Security Headers)
    ▼
 GreenAir\Core\App
    ├── Router (GET/POST/PUT/PATCH/DELETE + CSRF automático em mutações)
-   ├── Middleware Pipeline (CsrfMiddleware → AuthMiddleware → AdminMiddleware → RateLimitMiddleware)
-   └── Controller (Web MVC, API JSON, SEO/Sitemap, PWA Manifest/SW)
-          ├── Models (PDO Prepared Statements + Soft-Delete + TreeHistory + TreeFollower + PasswordReset SHA-256)
-          ├── Services (AuthService, RateLimitService, AuditService, MigrationService, SystemDiagnosticsService, ImportService, ClimateService, SpeciesIdentificationService, StatsService + CacheService, BadgeService, ExportService, MailService, UploadService GD/WebP)
+   ├── Middleware Pipeline (CsrfMiddleware → AuthMiddleware → VerifiedMiddleware → AdminMiddleware → RateLimitMiddleware)
+   └── Controller (Web MVC, API JSON, OAuth 2.0, SEO/Sitemap, PWA Manifest/SW)
+          ├── Models (PDO Prepared Statements + Soft-Delete + TreeHistory + TreeFollower + EmailVerification + PasswordReset SHA-256)
+          ├── Services (AuthService, GoogleAuthService, RateLimitService, AuditService, MigrationService, SystemDiagnosticsService, ImportService, ClimateService, SpeciesIdentificationService, StatsService + CacheService, BadgeService, ExportService, MailService HTTP/SMTP, UploadService GD/WebP)
           └── Views PHP (layout/base.php ou layout/admin.php)
                  ├── Vite::headTags() / Vite::scriptTags() via manifest.json
                  └── island('nome', $props) → Hidratação React 19 + TypeScript
