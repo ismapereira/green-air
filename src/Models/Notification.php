@@ -88,4 +88,38 @@ class Notification extends Model
             ]
         );
     }
+
+    /**
+     * Envia notificação interna para todos os administradores e moderadores ativos
+     * (opcionalmente excluindo o autor da ação para evitar auto-notificação)
+     */
+    public function notifyAdmins(
+        string $type,
+        string $title,
+        string $message,
+        ?string $link = null,
+        ?int $excludeUserId = null
+    ): int {
+        try {
+            $sql = "SELECT id FROM users WHERE role IN ('admin', 'moderator')";
+            $params = [];
+            if ($excludeUserId !== null && $excludeUserId > 0) {
+                $sql .= " AND id <> :exclude_id";
+                $params['exclude_id'] = $excludeUserId;
+            }
+            $stmt = $this->db->prepare($sql);
+            $stmt->execute($params);
+            $adminIds = $stmt->fetchAll(PDO::FETCH_COLUMN);
+
+            $sent = 0;
+            foreach ($adminIds as $aid) {
+                if ($this->create((int) $aid, $type, $title, $message, $link)) {
+                    $sent++;
+                }
+            }
+            return $sent;
+        } catch (\Throwable) {
+            return 0;
+        }
+    }
 }

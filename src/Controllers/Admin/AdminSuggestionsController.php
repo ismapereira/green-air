@@ -51,9 +51,36 @@ class AdminSuggestionsController extends Controller
         $stmt->execute($params);
         $suggestions = $stmt->fetchAll();
 
-        // Enriquece sugestões da categoria 'species' com metadados parseados para aprovação em 1 clique
+        // Carrega em 1 única consulta todas as propostas de espécies pendentes/em análise (evita N+1)
+        $pendingSpeciesPool = [];
+        $hasPendingSpecies = false;
+        foreach ($suggestions as $sCheck) {
+            if (($sCheck['category'] ?? '') === 'species' && in_array($sCheck['status'] ?? '', ['pending', 'reviewed'], true)) {
+                $hasPendingSpecies = true;
+                break;
+            }
+        }
+        if ($hasPendingSpecies) {
+            $pendingSpeciesPool = $db->query(
+                "SELECT id, category, title, description FROM community_suggestions
+                 WHERE category = 'species' AND status IN ('pending', 'reviewed')"
+            )->fetchAll();
+        }
+
+        // Enriquece sugestões da categoria 'species' com metadados parseados + contagem de propostas irmãs
         foreach ($suggestions as &$sugItem) {
-            $sugItem['species_proposal'] = SpeciesCuratorService::extractProposalFromSuggestion($sugItem);
+            $proposal = SpeciesCuratorService::extractProposalFromSuggestion($sugItem);
+            $sugItem['species_proposal'] = $proposal;
+            if ($proposal !== null && in_array($sugItem['status'] ?? '', ['pending', 'reviewed'], true)) {
+                $siblings = SpeciesCuratorService::filterMatchingSiblings(
+                    $pendingSpeciesPool,
+                    (int) $sugItem['id'],
+                    [$proposal]
+                );
+                $sugItem['sibling_count'] = count($siblings);
+            } else {
+                $sugItem['sibling_count'] = 0;
+            }
         }
         unset($sugItem);
 
@@ -168,9 +195,10 @@ class AdminSuggestionsController extends Controller
             return;
         }
 
-        $commonName     = trim((string) $request->input('species_name', ''));
-        $scientificName = trim((string) $request->input('scientific_name', ''));
-        $adminNote      = trim((string) $request->input('admin_response', ''));
+        $commonName      = trim((string) $request->input('species_name', ''));
+        $scientificName  = trim((string) $request->input('scientific_name', ''));
+        $adminNote       = trim((string) $request->input('admin_response', ''));
+        $approveSiblings = $request->input('approve_siblings') === '1';
 
         $result = (new SpeciesCuratorService())->approveAndLinkSpecies(
             $db,
@@ -178,7 +206,8 @@ class AdminSuggestionsController extends Controller
             (int) $admin['id'],
             $commonName,
             $scientificName,
-            $adminNote
+            $adminNote,
+            $approveSiblings
         );
 
         if ($result['success']) {

@@ -84,6 +84,7 @@ $pendingCommunity = (int) ($statusCounts['pending'] ?? 0);
 
                         <?php
                         $speciesProposal = $sug['species_proposal'] ?? null;
+                        $siblingCount = (int) ($sug['sibling_count'] ?? 0);
                         $canQuickApproveSpecies = $speciesProposal !== null
                             && in_array($sug['status'], ['pending', 'reviewed'], true);
                         ?>
@@ -124,12 +125,23 @@ $pendingCommunity = (int) ($statusCounts['pending'] ?? 0);
                                     <div class="flex items-end sm:col-span-4">
                                         <button type="submit"
                                                 class="w-full rounded-lg bg-canopy-900 px-3 py-2 text-xs font-semibold text-canvas hover:bg-canopy-800">
-                                            <?= !empty($speciesProposal['tree_id'])
-                                                ? 'Aprovar, Cadastrar e Vincular Árvore'
-                                                : 'Aprovar e Cadastrar no Catálogo' ?>
+                                            <?= $siblingCount > 0
+                                                ? 'Aprovar em Lote (' . ($siblingCount + 1) . ' propostas)'
+                                                : (!empty($speciesProposal['tree_id'])
+                                                    ? 'Aprovar, Cadastrar e Vincular Árvore'
+                                                    : 'Aprovar e Cadastrar no Catálogo') ?>
                                         </button>
                                     </div>
                                 </div>
+                                <?php if ($siblingCount > 0): ?>
+                                    <label class="flex items-center gap-2 rounded-lg border border-emerald-200/80 bg-white/75 px-3 py-2 text-xs text-emerald-950">
+                                        <input type="checkbox" name="approve_siblings" value="1" checked
+                                               class="rounded border-emerald-300 text-canopy-800 focus:ring-canopy-600">
+                                        <span>
+                                            Aprovar e re-vincular também <strong>+<?= $siblingCount ?></strong> outra(s) proposta(s) pendente(s) desta mesma espécie (notificando todos os autores).
+                                        </span>
+                                    </label>
+                                <?php endif; ?>
                             </form>
                         <?php endif; ?>
 

@@ -11,8 +11,10 @@ use PDO;
  * SpeciesCuratorService — Fluxo curado de novas espécies sugeridas pela IA ou comunidade
  * Mantém a integridade taxonômica da tabela `tree_species`:
  * 1) No cadastro da árvore, espécies inéditas viram propostas pendentes em `community_suggestions` (category='species')
- * 2) Na central /admin/sugestoes, o administrador revisa nome popular/científico e aprova em 1 clique,
- *    criando a espécie sem duplicatas e re-vinculando automaticamente a árvore originária.
+ *    e notificam automaticamente administradores e moderadores.
+ * 2) Na central /admin/sugestoes, o administrador revisa nome popular/científico e aprova em 1 clique
+ *    (com opção de aprovar e re-vincular em lote outras propostas pendentes equivalentes),
+ *    criando a espécie sem duplicatas e re-vinculando automaticamente todas as árvores afetadas.
  *
  * @package GreenAir\Services
  */
@@ -154,7 +156,60 @@ class SpeciesCuratorService
     }
 
     /**
+     * Verifica se duas propostas botânicas representam a mesma espécie (nome popular ou científico normalizado)
+     */
+    public static function proposalsMatch(array $a, array $b): bool
+    {
+        $aCommon = self::normalize((string) ($a['common_name'] ?? ''));
+        $bCommon = self::normalize((string) ($b['common_name'] ?? ''));
+        if ($aCommon !== '' && $bCommon !== '' && $aCommon === $bCommon) {
+            return true;
+        }
+
+        $aSci = self::normalize((string) ($a['scientific_name'] ?? ''));
+        $bSci = self::normalize((string) ($b['scientific_name'] ?? ''));
+        if ($aSci !== '' && $bSci !== '' && $aSci === $bSci) {
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * Filtra, a partir de uma lista de sugestões pendentes/em análise, todas as propostas irmãs equivalentes
+     * (evita queries N+1 e facilita aprovação em lote)
+     *
+     * @param array<int, array> $pendingRows
+     * @param array<int, array{common_name: string, scientific_name?: string}> $targets
+     * @return array<int, array{row: array, proposal: array}>
+     */
+    public static function filterMatchingSiblings(array $pendingRows, int $excludeId, array $targets): array
+    {
+        $matches = [];
+        foreach ($pendingRows as $row) {
+            if ((int) ($row['id'] ?? 0) === $excludeId) {
+                continue;
+            }
+            $extracted = self::extractProposalFromSuggestion($row);
+            if ($extracted === null) {
+                continue;
+            }
+            foreach ($targets as $target) {
+                if (self::proposalsMatch($extracted, $target)) {
+                    $matches[] = [
+                        'row'      => $row,
+                        'proposal' => $extracted,
+                    ];
+                    break;
+                }
+            }
+        }
+        return $matches;
+    }
+
+    /**
      * Cria uma proposta pendente em `community_suggestions` (evitando duplicata pendente para a mesma árvore)
+     * e notifica automaticamente administradores e moderadores
      */
     public function createPendingProposal(PDO $db, int $userId, int $treeId, array $proposal): ?int
     {
@@ -197,16 +252,29 @@ class SpeciesCuratorService
             'scientific_name' => $proposal['scientific_name'],
         ]);
 
+        // Alerta imediato no sino de notificações de administradores e moderadores
+        $code = function_exists('specimen_code')
+            ? specimen_code($treeId)
+            : '#GA-' . str_pad((string) $treeId, 4, '0', STR_PAD_LEFT);
+        $sciLabel = ($proposal['scientific_name'] ?? '') !== '' ? " ({$proposal['scientific_name']})" : '';
+        (new Notification())->notifyAdmins(
+            'species_proposal',
+            'Nova espécie sugerida via IA',
+            "Espécie \"{$proposal['common_name']}\"{$sciLabel} sugerida para a árvore {$code}. Revise e aprove em 1 clique na central de moderação.",
+            'admin/sugestoes?tab=community&status=pending',
+            $userId
+        );
+
         return $suggestionId;
     }
 
     /**
-     * Aprova uma proposta de espécie em 1 clique:
+     * Aprova uma proposta de espécie em 1 clique (com suporte opcional a aprovação em lote de propostas irmãs):
      * - Cria a espécie em `tree_species` (ou reutiliza caso já exista nome equivalente)
-     * - Re-vincula automaticamente a árvore originária (se informada) e grava no `tree_history`
-     * - Marca a sugestão como 'implemented', premia e notifica o autor + seguidores
+     * - Re-vincula automaticamente a árvore originária (e árvores irmãs se $alsoApproveSiblings = true)
+     * - Marca as sugestões como 'implemented', premia e notifica autores + seguidores
      *
-     * @return array{success: bool, species_id?: int, species_created?: bool, tree_updated?: bool, tree_id?: ?int, message: string}
+     * @return array{success: bool, species_id?: int, species_created?: bool, tree_updated?: bool, tree_id?: ?int, siblings_approved?: int, trees_updated?: int, message: string}
      */
     public function approveAndLinkSpecies(
         PDO $db,
@@ -214,7 +282,8 @@ class SpeciesCuratorService
         int $adminId,
         ?string $overrideCommonName = null,
         ?string $overrideScientificName = null,
-        string $adminNote = ''
+        string $adminNote = '',
+        bool $alsoApproveSiblings = false
     ): array {
         $extracted = self::extractProposalFromSuggestion($suggestion);
         $commonInput = $overrideCommonName !== null && trim($overrideCommonName) !== ''
@@ -232,10 +301,28 @@ class SpeciesCuratorService
             ];
         }
 
-        $treeId = $extracted['tree_id'] ?? null;
+        // Coleta propostas irmãs equivalentes antes de abrir transação (caso aprovação em lote esteja ativada)
+        $siblingEntries = [];
+        if ($alsoApproveSiblings) {
+            $pendingRows = $db->query(
+                "SELECT id, user_id, category, title, description, status
+                 FROM community_suggestions
+                 WHERE category = 'species' AND status IN ('pending', 'reviewed')"
+            )->fetchAll();
+
+            $targets = [$proposal];
+            if ($extracted !== null) {
+                $targets[] = $extracted;
+            }
+            $siblingEntries = self::filterMatchingSiblings($pendingRows, (int) $suggestion['id'], $targets);
+        }
+
+        $primaryTreeId = $extracted['tree_id'] ?? null;
         $speciesId = 0;
         $speciesCreated = false;
-        $treeUpdated = false;
+        $primaryTreeUpdated = false;
+        $updatedTreeIds = [];
+        $approvedRecords = []; // Para disparo pós-transação de pontos, badges e notificações
 
         $db->beginTransaction();
         try {
@@ -268,41 +355,70 @@ class SpeciesCuratorService
                 $speciesCreated = true;
             }
 
-            // 2. Re-vincula automaticamente a árvore originária (se existir)
-            if ($treeId !== null) {
-                $treeStmt = $db->prepare("SELECT id, status_id FROM trees WHERE id = :id LIMIT 1");
-                $treeStmt->execute(['id' => $treeId]);
-                $treeRow = $treeStmt->fetch();
-
-                if ($treeRow) {
-                    $db->prepare("UPDATE trees SET species_id = :sid WHERE id = :tid")
-                        ->execute(['sid' => $speciesId, 'tid' => $treeId]);
-                    $treeUpdated = true;
-                }
+            // 2. Processa a proposta principal + eventuais propostas irmãs selecionadas em lote
+            $queue = [[
+                'row'     => $suggestion,
+                'tree_id' => $primaryTreeId,
+                'primary' => true,
+            ]];
+            foreach ($siblingEntries as $sib) {
+                $queue[] = [
+                    'row'     => $sib['row'],
+                    'tree_id' => $sib['proposal']['tree_id'] ?? null,
+                    'primary' => false,
+                ];
             }
 
-            // 3. Atualiza status da sugestão comunitária para 'implemented'
-            $autoResponse = $adminNote !== ''
-                ? $adminNote
-                : sprintf(
-                    'Espécie "%s"%s aprovada pela curadoria%s.',
-                    $proposal['common_name'],
-                    $proposal['scientific_name'] !== '' ? " ({$proposal['scientific_name']})" : '',
-                    $treeUpdated ? ' e vinculada automaticamente à árvore ' . specimen_code($treeId) : ''
-                );
-
-            $db->prepare(
+            $checkTreeStmt  = $db->prepare("SELECT id FROM trees WHERE id = :id LIMIT 1");
+            $updateTreeStmt = $db->prepare("UPDATE trees SET species_id = :sid WHERE id = :tid");
+            $updateSugStmt  = $db->prepare(
                 "UPDATE community_suggestions
                  SET status = 'implemented', admin_response = :resp, reviewed_by = :rev, reviewed_at = NOW()
                  WHERE id = :id"
-            )->execute([
-                'resp' => $autoResponse,
-                'rev'  => $adminId,
-                'id'   => (int) $suggestion['id'],
-            ]);
+            );
+
+            foreach ($queue as $item) {
+                $row = $item['row'];
+                $tid = $item['tree_id'];
+                $didUpdateTree = false;
+
+                if ($tid !== null && !in_array($tid, $updatedTreeIds, true)) {
+                    $checkTreeStmt->execute(['id' => $tid]);
+                    if ($checkTreeStmt->fetchColumn()) {
+                        $updateTreeStmt->execute(['sid' => $speciesId, 'tid' => $tid]);
+                        $updatedTreeIds[] = $tid;
+                        $didUpdateTree = true;
+                        if ($item['primary']) {
+                            $primaryTreeUpdated = true;
+                        }
+                    }
+                }
+
+                $autoResponse = ($item['primary'] && $adminNote !== '')
+                    ? $adminNote
+                    : sprintf(
+                        'Espécie "%s"%s aprovada pela curadoria%s.',
+                        $proposal['common_name'],
+                        $proposal['scientific_name'] !== '' ? " ({$proposal['scientific_name']})" : '',
+                        $didUpdateTree && $tid !== null ? ' e vinculada automaticamente à árvore ' . specimen_code($tid) : ''
+                    );
+
+                $updateSugStmt->execute([
+                    'resp' => $autoResponse,
+                    'rev'  => $adminId,
+                    'id'   => (int) $row['id'],
+                ]);
+
+                $approvedRecords[] = [
+                    'suggestion_id' => (int) $row['id'],
+                    'author_id'     => (int) ($row['user_id'] ?? 0),
+                    'prev_status'   => (string) ($row['status'] ?? ''),
+                    'tree_id'       => $didUpdateTree ? $tid : null,
+                ];
+            }
 
             $db->commit();
-        } catch (\Throwable $e) {
+        } catch (\Throwable) {
             if ($db->inTransaction()) {
                 $db->rollBack();
             }
@@ -312,73 +428,95 @@ class SpeciesCuratorService
             ];
         }
 
-        // 4. Pós-transação: Prontuário, Pontos, Badges, Notificações, Auditoria e Cache
-        $authorId = (int) ($suggestion['user_id'] ?? 0);
-        if ($treeUpdated && $treeId !== null) {
-            (new TreeHistory())->record(
-                $treeId,
-                $adminId,
-                'suggestion_approved',
-                null,
-                null,
-                sprintf(
-                    'Espécie oficializada pela curadoria: %s%s.',
-                    $proposal['common_name'],
-                    $proposal['scientific_name'] !== '' ? " ({$proposal['scientific_name']})" : ''
-                )
-            );
-            (new TreeFollower())->notifyFollowers(
-                $treeId,
-                'Espécie identificada em ' . specimen_code($treeId),
-                'A curadoria confirmou a espécie "' . $proposal['common_name'] . '" para a árvore ' . specimen_code($treeId) . '.',
-                $authorId
-            );
+        // 3. Pós-transação: Prontuário, Pontos, Badges, Notificações, Auditoria e Cache
+        $historyModel  = new TreeHistory();
+        $followerModel = new TreeFollower();
+        $userModel     = new User();
+        $badgeService  = new BadgeService();
+        $notifModel    = new Notification();
+
+        foreach ($approvedRecords as $rec) {
+            $recTreeId = $rec['tree_id'];
+            $authorId  = $rec['author_id'];
+
+            if ($recTreeId !== null) {
+                $historyModel->record(
+                    $recTreeId,
+                    $adminId,
+                    'suggestion_approved',
+                    null,
+                    null,
+                    sprintf(
+                        'Espécie oficializada pela curadoria: %s%s.',
+                        $proposal['common_name'],
+                        $proposal['scientific_name'] !== '' ? " ({$proposal['scientific_name']})" : ''
+                    )
+                );
+                $followerModel->notifyFollowers(
+                    $recTreeId,
+                    'Espécie identificada em ' . specimen_code($recTreeId),
+                    'A curadoria confirmou a espécie "' . $proposal['common_name'] . '" para a árvore ' . specimen_code($recTreeId) . '.',
+                    $authorId
+                );
+            }
+
+            if ($authorId > 0) {
+                if (!in_array($rec['prev_status'], ['implemented', 'accepted'], true)) {
+                    $userModel->addPoints($authorId, POINTS_SUGGESTION_APPROVED);
+                    $badgeService->checkAndAward($authorId);
+                }
+                $notifModel->create(
+                    $authorId,
+                    'suggestion',
+                    'Espécie aprovada pela curadoria',
+                    sprintf(
+                        'Sua sugestão de espécie "%s" foi aprovada e adicionada ao catálogo%s (+%d pts).',
+                        $proposal['common_name'],
+                        $recTreeId !== null ? ' e aplicada à árvore ' . specimen_code($recTreeId) : '',
+                        POINTS_SUGGESTION_APPROVED
+                    ),
+                    $recTreeId !== null ? 'arvore/' . $recTreeId : 'comunidade/sugestoes'
+                );
+            }
         }
 
-        if ($authorId > 0) {
-            if (($suggestion['status'] ?? '') !== 'implemented' && ($suggestion['status'] ?? '') !== 'accepted') {
-                (new User())->addPoints($authorId, POINTS_SUGGESTION_APPROVED);
-                (new BadgeService())->checkAndAward($authorId);
-            }
-            (new Notification())->create(
-                $authorId,
-                'suggestion',
-                'Espécie aprovada pela curadoria',
-                sprintf(
-                    'Sua sugestão de espécie "%s" foi aprovada e adicionada ao catálogo%s (+%d pts).',
-                    $proposal['common_name'],
-                    $treeUpdated && $treeId !== null ? ' e aplicada à árvore ' . specimen_code($treeId) : '',
-                    POINTS_SUGGESTION_APPROVED
-                ),
-                $treeUpdated && $treeId !== null ? 'arvore/' . $treeId : 'comunidade/sugestoes'
-            );
-        }
+        $siblingsApproved = count($siblingEntries);
+        $treesUpdatedCount = count($updatedTreeIds);
 
         AuditService::log('species_proposal.approve', 'species', $speciesId, [
-            'suggestion_id'   => (int) $suggestion['id'],
-            'species_created' => $speciesCreated,
-            'tree_id'         => $treeUpdated ? $treeId : null,
-            'common_name'     => $proposal['common_name'],
-            'scientific_name' => $proposal['scientific_name'],
+            'suggestion_id'     => (int) $suggestion['id'],
+            'species_created'   => $speciesCreated,
+            'siblings_approved' => $siblingsApproved,
+            'trees_updated_ids' => $updatedTreeIds,
+            'common_name'       => $proposal['common_name'],
+            'scientific_name'   => $proposal['scientific_name'],
         ]);
         StatsService::invalidateCache();
 
         $msg = $speciesCreated
             ? "Espécie \"{$proposal['common_name']}\" cadastrada no catálogo oficial"
             : "Espécie existente \"{$proposal['common_name']}\" reutilizada sem duplicata";
-        if ($treeUpdated && $treeId !== null) {
-            $msg .= ' e vinculada automaticamente à árvore ' . specimen_code($treeId) . '!';
-        } else {
-            $msg .= '!';
+
+        if ($treesUpdatedCount > 1) {
+            $msg .= " e vinculada automaticamente a {$treesUpdatedCount} árvores";
+        } elseif ($treesUpdatedCount === 1) {
+            $msg .= ' e vinculada automaticamente à árvore ' . specimen_code($updatedTreeIds[0]);
         }
 
+        if ($siblingsApproved > 0) {
+            $msg .= " (incluindo {$siblingsApproved} proposta(s) pendente(s) equivalente(s) aprovada(s) em lote)";
+        }
+        $msg .= '!';
+
         return [
-            'success'         => true,
-            'species_id'      => $speciesId,
-            'species_created' => $speciesCreated,
-            'tree_updated'    => $treeUpdated,
-            'tree_id'         => $treeId,
-            'message'         => $msg,
+            'success'           => true,
+            'species_id'        => $speciesId,
+            'species_created'   => $speciesCreated,
+            'tree_updated'      => $primaryTreeUpdated,
+            'tree_id'           => $primaryTreeId,
+            'siblings_approved' => $siblingsApproved,
+            'trees_updated'     => $treesUpdatedCount,
+            'message'           => $msg,
         ];
     }
 

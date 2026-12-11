@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Award, Bell, Check, CheckCheck, ExternalLink, Lightbulb, TreePine } from 'lucide-react';
+import { Award, Bell, Check, CheckCheck, ExternalLink, Lightbulb, Sparkles, TreePine } from 'lucide-react';
 import type { NotificationItem } from '../types';
 import { apiFetch, buildUrl } from '../lib/api';
 
@@ -68,6 +68,7 @@ export default function NotificationsIsland({
 
     const typeIcon = (type: string) => {
         if (type === 'badge') return <Award className="h-4.5 w-4.5 text-terracotta-600" />;
+        if (type === 'species_proposal') return <Sparkles className="h-4.5 w-4.5 text-amber-600" />;
         if (type === 'suggestion') return <Lightbulb className="h-4.5 w-4.5 text-canopy-700" />;
         if (type === 'tree_update') return <TreePine className="h-4.5 w-4.5 text-status-healthy" />;
         return <Bell className="h-4.5 w-4.5 text-ink-500" />;
