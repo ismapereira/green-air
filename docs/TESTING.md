@@ -31,6 +31,7 @@ npm test
 | `tests/Unit/RateLimitServiceTest.php` | Janela deslizante atômica (`attempt` com `flock`), `tooManyAttempts`, `remaining`, `availableIn`, coleta de lixo (`purgeExpired`) e isolamento de `stats_*`. |
 | `tests/Unit/UploadServiceTest.php` | Sanitização EXIF via PHP GD, redimensionamento, geração de thumbnail WebP (`400px`), limpeza conjunta em `delete()` e bloqueio de arquivos maliciosos por MIME real. |
 | `tests/Unit/SpeciesIdentificationServiceTest.php` | Pareamento de sugestões de IA (nome científico, nome popular sem acentos, gênero) com o catálogo local `tree_species`, degradação graciosa sem chave, parsing JSON com cercas markdown do Gemini e mapeamento MIME. |
+| `tests/Unit/SpeciesCuratorServiceTest.php` | Sanitização de propostas de novas espécies via IA, geração/extração estruturada (com `tree_id`) e prevenção de duplicidade nas observações. |
 | `tests/Unit/ClimateAndSeoTest.php` | Classificação de qualidade do ar (AQI 1–5 e conversão European AQI) e geração escapada de `sitemap.xml`. |
 | `tests/Unit/ImportAndSystemTest.php` | Parser CSV PT-BR (`;`), GeoJSON RFC 7946, lotes JSON assíncronos (`parseBatchRows`), rejeição de coordenadas inválidas e backfill WebP em lote (`SystemDiagnosticsService`). |
 | `tests/Unit/OAuthAndMailDriversTest.php` | Prioridade de drivers `MailService` (`auto` Brevo → Resend → SMTP → preview), payloads JSON anti-injeção, URL/state/perfil `GoogleAuthService` (com proteção anti-SSRF no avatar) e hashing SHA-256 de `EmailVerification`. |

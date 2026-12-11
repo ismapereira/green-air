@@ -82,6 +82,57 @@ $pendingCommunity = (int) ($statusCounts['pending'] ?? 0);
                         <h2 class="mt-2.5 font-display text-lg font-semibold text-ink-950"><?= e($sug['title']) ?></h2>
                         <p class="mt-1.5 text-sm leading-relaxed text-ink-600"><?= nl2br(e($sug['description'])) ?></p>
 
+                        <?php
+                        $speciesProposal = $sug['species_proposal'] ?? null;
+                        $canQuickApproveSpecies = $speciesProposal !== null
+                            && in_array($sug['status'], ['pending', 'reviewed'], true);
+                        ?>
+                        <?php if ($canQuickApproveSpecies): ?>
+                            <form method="POST" action="<?= url('admin/sugestoes/' . $sug['id'] . '/aprovar-especie') ?>"
+                                  class="mt-4 space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-4">
+                                <input type="hidden" name="_csrf" value="<?= e($csrfToken) ?>">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <p class="text-xs font-bold uppercase tracking-wider text-emerald-900">
+                                        Curadoria de Nova Espécie (1 clique)
+                                    </p>
+                                    <?php if (!empty($speciesProposal['tree_id'])): ?>
+                                        <a href="<?= url('arvore/' . (int) $speciesProposal['tree_id']) ?>"
+                                           target="_blank" rel="noopener noreferrer"
+                                           class="inline-flex items-center gap-1 text-xs font-semibold text-canopy-900 underline">
+                                            Ver foto da árvore <?= e(specimen_code((int) $speciesProposal['tree_id'])) ?> →
+                                        </a>
+                                    <?php endif; ?>
+                                </div>
+                                <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-12">
+                                    <div class="sm:col-span-4">
+                                        <label class="mb-1 block text-[10px] font-bold uppercase tracking-wider text-emerald-900">
+                                            Nome popular *
+                                        </label>
+                                        <input type="text" name="species_name" required maxlength="100"
+                                               value="<?= e($speciesProposal['common_name']) ?>"
+                                               class="w-full rounded-lg border border-emerald-200 bg-surface px-3 py-1.5 text-xs font-semibold text-ink-950 focus:border-canopy-700 focus:outline-none">
+                                    </div>
+                                    <div class="sm:col-span-4">
+                                        <label class="mb-1 block text-[10px] font-bold uppercase tracking-wider text-emerald-900">
+                                            Nome científico
+                                        </label>
+                                        <input type="text" name="scientific_name" maxlength="100"
+                                               value="<?= e($speciesProposal['scientific_name']) ?>"
+                                               placeholder="Ex: Delonix regia"
+                                               class="w-full rounded-lg border border-emerald-200 bg-surface px-3 py-1.5 font-display text-xs italic text-ink-900 focus:border-canopy-700 focus:outline-none">
+                                    </div>
+                                    <div class="flex items-end sm:col-span-4">
+                                        <button type="submit"
+                                                class="w-full rounded-lg bg-canopy-900 px-3 py-2 text-xs font-semibold text-canvas hover:bg-canopy-800">
+                                            <?= !empty($speciesProposal['tree_id'])
+                                                ? 'Aprovar, Cadastrar e Vincular Árvore'
+                                                : 'Aprovar e Cadastrar no Catálogo' ?>
+                                        </button>
+                                    </div>
+                                </div>
+                            </form>
+                        <?php endif; ?>
+
                         <form method="POST" action="<?= url('admin/sugestoes/' . $sug['id'] . '/status') ?>"
                               class="mt-4 grid grid-cols-1 gap-3 border-t border-stone-line pt-4 sm:grid-cols-12">
                             <input type="hidden" name="_csrf" value="<?= e($csrfToken) ?>">

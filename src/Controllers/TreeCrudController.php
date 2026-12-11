@@ -13,6 +13,7 @@ use GreenAir\Services\AuditService;
 use GreenAir\Services\UploadService;
 use GreenAir\Services\BadgeService;
 use GreenAir\Services\AuthService;
+use GreenAir\Services\SpeciesCuratorService;
 use GreenAir\Services\StatsService;
 use Database;
 
@@ -92,6 +93,19 @@ class TreeCrudController extends Controller
             return;
         }
 
+        // Prepara proposta curada de nova espécie sugerida por IA (somente quando cadastrada como "Não identificada")
+        $aiProposal = SpeciesCuratorService::sanitizeProposal(
+            $data['ai_suggested_species_name'] ?? null,
+            $data['ai_suggested_scientific_name'] ?? null,
+            (int) ($data['ai_suggested_confidence'] ?? 0)
+        );
+        if ($aiProposal !== null && !$this->isUnknownSpecies(Database::getConnection(), (int) $data['species_id'])) {
+            $aiProposal = null;
+        }
+        if ($aiProposal !== null) {
+            $data['observations'] = SpeciesCuratorService::appendObservationNote($data['observations'], $aiProposal);
+        }
+
         // Persistir dentro de transação segura
         $treeId = Database::transaction(function (\PDO $db) use ($user, $data, $uploadResult): int {
             $stmt = $db->prepare(
@@ -138,9 +152,23 @@ class TreeCrudController extends Controller
             $data['observations'] ?: 'Espécime catalogado inicialmente no atlas.',
             $uploadResult['filename']
         );
+
+        // Se o usuário aceitou uma espécie inédita sugerida pela IA, envia automaticamente à fila de curadoria
+        $proposalSubmitted = false;
+        if ($aiProposal !== null) {
+            $proposalId = (new SpeciesCuratorService())->createPendingProposal(
+                Database::getConnection(),
+                (int) $user['id'],
+                $treeId,
+                $aiProposal
+            );
+            $proposalSubmitted = $proposalId !== null;
+        }
+
         AuditService::log('tree.create', 'tree', $treeId, [
-            'species_id' => (int) $data['species_id'],
-            'status_id'  => (int) $data['status_id'],
+            'species_id'         => (int) $data['species_id'],
+            'status_id'          => (int) $data['status_id'],
+            'ai_species_pending' => $proposalSubmitted,
         ]);
 
         // Verificar conquistas, invalidar cache de estatísticas e atualizar sessão
@@ -149,6 +177,9 @@ class TreeCrudController extends Controller
         (new AuthService())->refreshSession((int) $user['id']);
 
         $msg = 'Árvore catalogada com sucesso! +' . POINTS_NEW_TREE . ' pontos.';
+        if ($proposalSubmitted && $aiProposal !== null) {
+            $msg .= ' A nova espécie "' . $aiProposal['common_name'] . '" foi enviada à curadoria para aprovação.';
+        }
         if (!empty($newBadges)) {
             $badgeNames = array_map(fn($b) => $b['name'], $newBadges);
             $msg .= ' Nova conquista desbloqueada: ' . implode(', ', $badgeNames) . '.';
@@ -258,6 +289,20 @@ class TreeCrudController extends Controller
         }
 
         $db = Database::getConnection();
+
+        // Proposta curada de nova espécie via IA também suportada durante a edição da ficha
+        $aiProposal = SpeciesCuratorService::sanitizeProposal(
+            $data['ai_suggested_species_name'] ?? null,
+            $data['ai_suggested_scientific_name'] ?? null,
+            (int) ($data['ai_suggested_confidence'] ?? 0)
+        );
+        if ($aiProposal !== null && !$this->isUnknownSpecies($db, (int) $data['species_id'])) {
+            $aiProposal = null;
+        }
+        if ($aiProposal !== null) {
+            $data['observations'] = SpeciesCuratorService::appendObservationNote($data['observations'], $aiProposal);
+        }
+
         $stmt = $db->prepare(
             "UPDATE trees SET species_id = :species_id, status_id = :status_id,
              latitude = :latitude, longitude = :longitude, address = :address,
@@ -340,8 +385,20 @@ class TreeCrudController extends Controller
             );
         }
 
+        $proposalSubmitted = false;
+        if ($aiProposal !== null) {
+            $proposalSubmitted = (new SpeciesCuratorService())->createPendingProposal(
+                $db,
+                (int) $user['id'],
+                (int) $id,
+                $aiProposal
+            ) !== null;
+        }
+
         StatsService::invalidateCache();
-        $_SESSION['flash_success'] = 'Ficha da árvore atualizada com sucesso!';
+        $_SESSION['flash_success'] = $proposalSubmitted && $aiProposal !== null
+            ? 'Ficha atualizada! A nova espécie "' . $aiProposal['common_name'] . '" foi enviada à curadoria.'
+            : 'Ficha da árvore atualizada com sucesso!';
         $this->redirect('arvore/' . (int) $id);
     }
 
@@ -386,19 +443,33 @@ class TreeCrudController extends Controller
     }
 
     /**
+     * Verifica se o ID informado corresponde à espécie genérica "Não identificada"
+     */
+    private function isUnknownSpecies(\PDO $db, int $speciesId): bool
+    {
+        $stmt = $db->prepare("SELECT name FROM tree_species WHERE id = :id LIMIT 1");
+        $stmt->execute(['id' => $speciesId]);
+        $name = mb_strtolower((string) $stmt->fetchColumn());
+        return str_contains($name, 'não identificada') || str_contains($name, 'nao identificada');
+    }
+
+    /**
      * Extrai e normaliza os campos do formulário
      */
     private function extractFormData(Request $request): array
     {
         return [
-            'species_id'   => (int) $request->input('species_id', 0),
-            'status_id'    => (int) $request->input('status_id', 0),
-            'latitude'     => trim((string) $request->input('latitude', '')),
-            'longitude'    => trim((string) $request->input('longitude', '')),
-            'address'      => trim((string) $request->input('address', '')),
-            'size'         => trim((string) $request->input('size', '')),
-            'age_approx'   => trim((string) ($request->input('age_approx') ?? '')),
-            'observations' => trim((string) $request->input('observations', '')),
+            'species_id'                   => (int) $request->input('species_id', 0),
+            'status_id'                    => (int) $request->input('status_id', 0),
+            'latitude'                     => trim((string) $request->input('latitude', '')),
+            'longitude'                    => trim((string) $request->input('longitude', '')),
+            'address'                      => trim((string) $request->input('address', '')),
+            'size'                         => trim((string) $request->input('size', '')),
+            'age_approx'                   => trim((string) ($request->input('age_approx') ?? '')),
+            'observations'                 => trim((string) $request->input('observations', '')),
+            'ai_suggested_species_name'    => trim((string) $request->input('ai_suggested_species_name', '')),
+            'ai_suggested_scientific_name' => trim((string) $request->input('ai_suggested_scientific_name', '')),
+            'ai_suggested_confidence'      => (int) $request->input('ai_suggested_confidence', 0),
         ];
     }
 

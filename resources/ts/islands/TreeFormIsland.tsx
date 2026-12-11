@@ -105,6 +105,12 @@ export default function TreeFormIsland({
             local_species_name: string | null;
         }>
     >([]);
+    // Proposta de nova espécie (fora do catálogo local) que seguirá para curadoria em /admin/sugestoes
+    const [aiPendingSpecies, setAiPendingSpecies] = useState<{
+        common_name: string;
+        scientific_name: string;
+        confidence: number;
+    } | null>(null);
 
     // Modo Campo Offline (PWA)
     const [isOffline, setIsOffline] = useState<boolean>(
@@ -284,6 +290,7 @@ export default function TreeFormIsland({
         setClientError(null);
         setExifGpsApplied(false);
         setAiSuggestions([]);
+        setAiPendingSpecies(null);
         setAiMessage(null);
         setCompressing(true);
 
@@ -496,6 +503,21 @@ export default function TreeFormIsland({
             <input type="hidden" name="species_id" value={speciesId} />
             <input type="hidden" name="status_id" value={statusId} />
             <input type="hidden" name="size" value={size} />
+            <input
+                type="hidden"
+                name="ai_suggested_species_name"
+                value={aiPendingSpecies?.common_name || ''}
+            />
+            <input
+                type="hidden"
+                name="ai_suggested_scientific_name"
+                value={aiPendingSpecies?.scientific_name || ''}
+            />
+            <input
+                type="hidden"
+                name="ai_suggested_confidence"
+                value={aiPendingSpecies ? String(aiPendingSpecies.confidence) : ''}
+            />
 
             {isOffline && mode === 'create' && (
                 <div className="flex items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3.5 text-sm text-amber-900">
@@ -767,24 +789,61 @@ export default function TreeFormIsland({
                                                     if (item.local_species_id) {
                                                         setSpeciesId(String(item.local_species_id));
                                                         setSpeciesSearch('');
+                                                        setAiPendingSpecies(null);
                                                         emitToast(
                                                             'success',
                                                             `Espécie "${item.local_species_name}" selecionada!`
                                                         );
                                                     } else {
-                                                        setSpeciesSearch(item.common_name || item.scientific_name);
+                                                        // Fluxo curado: marca "Não identificada", anota nas observações e prepara envio à moderação
+                                                        if (unknownSpecies) {
+                                                            setSpeciesId(String(unknownSpecies.id));
+                                                        }
+                                                        setSpeciesSearch('');
+                                                        setAiPendingSpecies({
+                                                            common_name: item.common_name,
+                                                            scientific_name: item.scientific_name,
+                                                            confidence: item.confidence,
+                                                        });
+                                                        const sciSuffix = item.scientific_name
+                                                            ? ` (${item.scientific_name})`
+                                                            : '';
+                                                        const aiNote = `Identificação sugerida por IA (aguardando curadoria): ${item.common_name}${sciSuffix} — ${item.confidence}%.`;
+                                                        setObservations((prev) => {
+                                                            const cleanPrev = prev.trim();
+                                                            if (
+                                                                cleanPrev
+                                                                    .toLowerCase()
+                                                                    .includes(item.common_name.toLowerCase()) &&
+                                                                cleanPrev.toLowerCase().includes('sugerida por ia')
+                                                            ) {
+                                                                return cleanPrev;
+                                                            }
+                                                            return cleanPrev ? `${cleanPrev}\n${aiNote}` : aiNote;
+                                                        });
                                                         emitToast(
                                                             'info',
-                                                            'Espécie filtrada na lista. Se não existir, use "Não sei a espécie" e cite nas observações.'
+                                                            `Nova espécie "${item.common_name}" preparada para curadoria! Ao publicar, a equipe poderá aprová-la e atualizar esta árvore automaticamente.`
                                                         );
                                                     }
                                                 }}
                                                 className="flex w-full items-center justify-between gap-2 rounded-lg border border-stone-line bg-surface px-3 py-2 text-left transition-colors hover:border-canopy-400 hover:bg-canopy-50/50"
                                             >
                                                 <div className="min-w-0">
-                                                    <p className="truncate text-xs font-semibold text-ink-950">
-                                                        {item.local_species_name || item.common_name}
-                                                    </p>
+                                                    <div className="flex flex-wrap items-center gap-1.5">
+                                                        <p className="truncate text-xs font-semibold text-ink-950">
+                                                            {item.local_species_name || item.common_name}
+                                                        </p>
+                                                        {item.local_species_id ? (
+                                                            <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">
+                                                                No catálogo
+                                                            </span>
+                                                        ) : (
+                                                            <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                                                                Nova · enviar p/ curadoria
+                                                            </span>
+                                                        )}
+                                                    </div>
                                                     {item.scientific_name && (
                                                         <p className="truncate font-display text-[11px] italic text-ink-500">
                                                             {item.scientific_name}
@@ -854,6 +913,33 @@ export default function TreeFormIsland({
                             </div>
                         )}
 
+                        {aiPendingSpecies && (
+                            <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50/80 p-3 text-xs text-amber-950">
+                                <div className="flex items-start justify-between gap-2">
+                                    <div>
+                                        <p className="font-semibold text-amber-900">
+                                            Nova espécie para curadoria: {aiPendingSpecies.common_name}
+                                            {aiPendingSpecies.scientific_name ? (
+                                                <span className="ml-1 font-display font-normal italic">
+                                                    ({aiPendingSpecies.scientific_name})
+                                                </span>
+                                            ) : null}
+                                        </p>
+                                        <p className="mt-0.5 text-[11px] leading-relaxed text-amber-800">
+                                            A árvore será salva provisoriamente como &ldquo;Não identificada&rdquo; e uma solicitação automática será enviada à equipe. Quando aprovada, a espécie entrará no catálogo e esta árvore será atualizada automaticamente.
+                                        </p>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => setAiPendingSpecies(null)}
+                                        className="shrink-0 rounded-lg border border-amber-300 bg-white/80 px-2 py-1 text-[10px] font-semibold text-amber-900 hover:bg-white"
+                                    >
+                                        Cancelar
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+
                         <div className="relative mb-2.5">
                             <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-400" />
                             <input
@@ -872,7 +958,12 @@ export default function TreeFormIsland({
                                     <button
                                         key={sp.id}
                                         type="button"
-                                        onClick={() => setSpeciesId(String(sp.id))}
+                                        onClick={() => {
+                                            setSpeciesId(String(sp.id));
+                                            if (!unknownSpecies || sp.id !== unknownSpecies.id) {
+                                                setAiPendingSpecies(null);
+                                            }
+                                        }}
                                         className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left transition-colors ${
                                             active
                                                 ? 'bg-canopy-900 text-canvas'

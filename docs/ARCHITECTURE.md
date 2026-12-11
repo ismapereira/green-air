@@ -20,7 +20,7 @@ GreenAir\Core\App
    ├── Middleware Pipeline (CsrfMiddleware → AuthMiddleware → VerifiedMiddleware → AdminMiddleware → RateLimitMiddleware)
    └── Controller (Web MVC, API JSON, OAuth 2.0, SEO/Sitemap, PWA Manifest/SW)
           ├── Models (PDO Prepared Statements + Soft-Delete + TreeHistory + TreeFollower + EmailVerification + PasswordReset SHA-256)
-          ├── Services (AuthService, GoogleAuthService, RateLimitService, AuditService, MigrationService, SystemDiagnosticsService, ImportService, ClimateService, SpeciesIdentificationService, StatsService + CacheService, BadgeService, ExportService, MailService HTTP/SMTP, UploadService GD/WebP)
+          ├── Services (AuthService, GoogleAuthService, RateLimitService, AuditService, MigrationService, SystemDiagnosticsService, ImportService, ClimateService, SpeciesIdentificationService, SpeciesCuratorService, StatsService + CacheService, BadgeService, ExportService, MailService HTTP/SMTP, UploadService GD/WebP)
           └── Views PHP (layout/base.php ou layout/admin.php)
                  ├── Vite::headTags() / Vite::scriptTags() via manifest.json
                  └── island('nome', $props) → Hidratação React 19 + TypeScript

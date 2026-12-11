@@ -128,9 +128,10 @@ $router->group(['prefix' => '/admin', 'middleware' => ['auth', 'admin']], functi
     $router->get('/usuarios', [AdminUsersController::class, 'index']);
     $router->post('/usuarios/{id}/role', [AdminUsersController::class, 'updateRole']);
 
-    // Moderação de Sugestões (Comunidade + Atualizações de Árvores)
+    // Moderação de Sugestões (Comunidade + Curadoria 1-clique de Espécies + Atualizações de Árvores)
     $router->get('/sugestoes', [AdminSuggestionsController::class, 'index']);
     $router->post('/sugestoes/{id}/status', [AdminSuggestionsController::class, 'updateStatus']);
+    $router->post('/sugestoes/{id}/aprovar-especie', [AdminSuggestionsController::class, 'approveSpeciesProposal']);
     $router->post('/atualizacoes/{id}/revisar', [AdminSuggestionsController::class, 'reviewTreeUpdate']);
 
     // Árvores (Ativas, Lixeira Soft-Delete, Restauração e Exclusão Definitiva)

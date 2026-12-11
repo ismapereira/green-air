@@ -10,6 +10,7 @@ use GreenAir\Models\TreeSuggestion;
 use GreenAir\Models\User;
 use GreenAir\Services\AuditService;
 use GreenAir\Services\BadgeService;
+use GreenAir\Services\SpeciesCuratorService;
 use Database;
 use PDO;
 
@@ -49,6 +50,12 @@ class AdminSuggestionsController extends Controller
         $stmt = $db->prepare($sql);
         $stmt->execute($params);
         $suggestions = $stmt->fetchAll();
+
+        // Enriquece sugestões da categoria 'species' com metadados parseados para aprovação em 1 clique
+        foreach ($suggestions as &$sugItem) {
+            $sugItem['species_proposal'] = SpeciesCuratorService::extractProposalFromSuggestion($sugItem);
+        }
+        unset($sugItem);
 
         $statusCounts = $db->query(
             "SELECT status, COUNT(*) AS total FROM community_suggestions GROUP BY status"
@@ -123,13 +130,6 @@ class AdminSuggestionsController extends Controller
             if ($response !== '') {
                 $msg .= " Resposta da curadoria: {$response}";
             }
-            // Notifica guardiões que apadrinham esta árvore sobre a observação aprovada
-            (new TreeFollower())->notifyFollowers(
-                (int) $item['tree_id'],
-                'Nova nota aprovada em ' . specimen_code((int) $item['tree_id']),
-                'Uma atualização comunitária foi aprovada para a árvore ' . specimen_code((int) $item['tree_id']) . '.',
-                (int) $item['user_id']
-            );
             $notifModel->create((int) $sug['user_id'], 'suggestion', 'Atualização na sua sugestão', $msg, 'comunidade/sugestoes');
 
             if (in_array($newStatus, ['accepted', 'implemented'], true)) {
@@ -145,6 +145,48 @@ class AdminSuggestionsController extends Controller
         ]);
 
         $_SESSION['flash_success'] = 'Sugestão moderada e autor notificado com sucesso.';
+        $this->redirect('admin/sugestoes');
+    }
+
+    /**
+     * Aprova uma sugestão de nova espécie em 1 clique:
+     * cadastra em `tree_species` (sem duplicatas), re-vincula a árvore de origem e notifica o autor
+     */
+    public function approveSpeciesProposal(Request $request, string $id): void
+    {
+        $this->validateCsrf();
+        $admin = $this->auth();
+        $db = Database::getConnection();
+
+        $stmt = $db->prepare("SELECT * FROM community_suggestions WHERE id = :id LIMIT 1");
+        $stmt->execute(['id' => (int) $id]);
+        $sug = $stmt->fetch();
+
+        if (!$sug || ($sug['category'] ?? '') !== 'species') {
+            $_SESSION['flash_error'] = 'Proposta de espécie não encontrada.';
+            $this->redirect('admin/sugestoes');
+            return;
+        }
+
+        $commonName     = trim((string) $request->input('species_name', ''));
+        $scientificName = trim((string) $request->input('scientific_name', ''));
+        $adminNote      = trim((string) $request->input('admin_response', ''));
+
+        $result = (new SpeciesCuratorService())->approveAndLinkSpecies(
+            $db,
+            $sug,
+            (int) $admin['id'],
+            $commonName,
+            $scientificName,
+            $adminNote
+        );
+
+        if ($result['success']) {
+            $_SESSION['flash_success'] = $result['message'];
+        } else {
+            $_SESSION['flash_error'] = $result['message'];
+        }
+
         $this->redirect('admin/sugestoes');
     }
 
