@@ -1,4 +1,4 @@
-# Guia de Testes — Green Air v5.2
+# Guia de Testes — Green Air v5.3
 
 O Green Air adota uma pirâmide de testes em três camadas — **Unitários/Segurança PHP**, **Tipagem Estática TypeScript** e **End-to-End (E2E) com Playwright** — garantindo confiabilidade contínua sem bloquear o fluxo de desenvolvimento local em XAMPP.
 
@@ -30,10 +30,10 @@ npm test
 | `tests/Unit/CacheServiceTest.php` | Persistência JSON em `storage/cache/`, respeito a TTL e invalidação seletiva por prefixo (`forgetByPrefix`). |
 | `tests/Unit/RateLimitServiceTest.php` | Janela deslizante atômica (`attempt` com `flock`), `tooManyAttempts`, `remaining`, `availableIn`, coleta de lixo (`purgeExpired`) e isolamento de `stats_*`. |
 | `tests/Unit/UploadServiceTest.php` | Sanitização EXIF via PHP GD, redimensionamento, geração de thumbnail WebP (`400px`), limpeza conjunta em `delete()` e bloqueio de arquivos maliciosos por MIME real. |
-| `tests/Unit/SpeciesIdentificationServiceTest.php` | Pareamento de sugestões de IA (nome científico, nome popular sem acentos, gênero) com o catálogo local `tree_species` e degradação graciosa sem chave de API. |
+| `tests/Unit/SpeciesIdentificationServiceTest.php` | Pareamento de sugestões de IA (nome científico, nome popular sem acentos, gênero) com o catálogo local `tree_species`, degradação graciosa sem chave, parsing JSON com cercas markdown do Gemini e mapeamento MIME. |
 | `tests/Unit/ClimateAndSeoTest.php` | Classificação de qualidade do ar (AQI 1–5 e conversão European AQI) e geração escapada de `sitemap.xml`. |
-| `tests/Unit/ImportAndSystemTest.php` | Parser CSV PT-BR (`;`), GeoJSON RFC 7946, rejeição de coordenadas inválidas e backfill WebP em lote (`SystemDiagnosticsService`). |
-| `tests/Unit/OAuthAndMailDriversTest.php` | Prioridade de drivers `MailService` (`auto` Brevo → Resend → SMTP → preview), payloads JSON anti-injeção, URL/state/perfil `GoogleAuthService` e hashing SHA-256 de `EmailVerification`. |
+| `tests/Unit/ImportAndSystemTest.php` | Parser CSV PT-BR (`;`), GeoJSON RFC 7946, lotes JSON assíncronos (`parseBatchRows`), rejeição de coordenadas inválidas e backfill WebP em lote (`SystemDiagnosticsService`). |
+| `tests/Unit/OAuthAndMailDriversTest.php` | Prioridade de drivers `MailService` (`auto` Brevo → Resend → SMTP → preview), payloads JSON anti-injeção, URL/state/perfil `GoogleAuthService` (com proteção anti-SSRF no avatar) e hashing SHA-256 de `EmailVerification`. |
 | `tests/Unit/CoreSecurityTest.php` | Injeção automática de `CsrfMiddleware` pelo `Router` em rotas de mutação, escape anti-XSS (`e()`), hashing SHA-256 de tokens de redefinição e prevenção contra SMTP Header Injection. |
 
 ---

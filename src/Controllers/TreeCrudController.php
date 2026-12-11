@@ -287,6 +287,25 @@ class TreeCrudController extends Controller
         ]);
 
         // Registrar evento no prontuário fitossanitário (mudança de status, foto comparativa ou edição)
+        // Para árvores legadas sem marco inicial na tree_history, preserva primeiro a foto anterior
+        if (
+            $photoChanged
+            && $historyModel->isAvailable()
+            && !empty($tree['photo'])
+            && $tree['photo'] !== 'imported-placeholder'
+            && empty($historyModel->getForTree((int) $id, 1))
+        ) {
+            $historyModel->record(
+                (int) $id,
+                isset($tree['user_id']) ? (int) $tree['user_id'] : null,
+                'created',
+                null,
+                (int) $tree['status_id'],
+                'Registro fotográfico anterior preservado automaticamente para comparação Antes & Depois.',
+                (string) $tree['photo']
+            );
+        }
+
         $statusChanged = (int) $tree['status_id'] !== (int) $data['status_id'];
         $eventType = $statusChanged ? 'status_change' : ($photoChanged ? 'photo_update' : 'updated');
         $historyNote = $statusChanged

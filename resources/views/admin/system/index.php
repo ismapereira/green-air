@@ -1,6 +1,6 @@
 <?php
 /**
- * Painel de Diagnóstico e Manutenção (/admin/sistema) — Green Air v5.1
+ * Painel de Diagnóstico e Manutenção (/admin/sistema) — Green Air v5.3
  *
  * @var array  $diag
  * @var string $csrfToken
@@ -29,7 +29,7 @@ $thumbPct = $thumbs['total'] > 0 ? (int) round(($thumbs['with_thumb'] / $thumbs[
             <p class="mt-1.5 font-mono text-xl font-semibold <?= $diag['php_ok'] ? 'text-canopy-900' : 'text-status-risk' ?>">
                 PHP <?= e($diag['php_version']) ?>
             </p>
-            <p class="mt-1 text-xs text-ink-500"><?= $diag['php_ok'] ? 'Compatível com v5.1' : 'Recomendado PHP 8.2+' ?></p>
+            <p class="mt-1 text-xs text-ink-500"><?= $diag['php_ok'] ? 'Compatível com v5.3' : 'Recomendado PHP 8.2+' ?></p>
         </div>
 
         <div class="plate-card rounded-2xl p-5">
@@ -72,7 +72,7 @@ $thumbPct = $thumbs['total'] > 0 ? (int) round(($thumbs['with_thumb'] / $thumbs[
                 <div>
                     <h2 class="font-display text-lg font-semibold text-ink-950">Migrations do Banco</h2>
                     <p class="text-xs text-ink-500">
-                        <?= (int) $diag['pending_migrations'] === 0 ? 'Schema 100% atualizado para v5.1' : (int) $diag['pending_migrations'] . ' migration(s) pendente(s)' ?>
+                        <?= (int) $diag['pending_migrations'] === 0 ? 'Schema 100% atualizado para v5.3' : (int) $diag['pending_migrations'] . ' migration(s) pendente(s)' ?>
                     </p>
                 </div>
                 <form method="POST" action="<?= url('admin/sistema/migrar') ?>">
@@ -190,7 +190,7 @@ $thumbPct = $thumbs['total'] > 0 ? (int) round(($thumbs['with_thumb'] / $thumbs[
                 <li class="flex items-center justify-between rounded-lg bg-canvas px-3 py-2">
                     <span class="text-ink-800">IA Espécies (Gemini)</span>
                     <span class="font-semibold <?= $diag['integrations']['gemini'] ? 'text-status-healthy' : 'text-ink-400' ?>">
-                        <?= $diag['integrations']['gemini'] ? 'Ativa' : 'Opcional' ?>
+                        <?= $diag['integrations']['gemini'] ? 'Ativa (' . e(defined('GEMINI_MODEL') ? GEMINI_MODEL : 'gemini-2.5-flash') . ')' : 'Opcional' ?>
                     </span>
                 </li>
                 <?php

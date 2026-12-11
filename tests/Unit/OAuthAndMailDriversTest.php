@@ -61,17 +61,30 @@ $runner->test('GoogleAuthService gera URL OAuth com escopos gratuitos, valida st
     $t->assertFalse(GoogleAuthService::validateState('', 'token_b'));
     $t->assertFalse(GoogleAuthService::validateState(null, null));
 
-    // Normalização de perfil OpenID Connect
+    // Normalização de perfil OpenID Connect (incl. allowlist anti-SSRF para avatar Google)
     $norm = GoogleAuthService::normalizeUserInfo([
         'sub'            => '1092837465',
         'email'          => 'Maria@Example.com',
         'email_verified' => true,
         'name'           => 'Maria Silva',
+        'picture'        => 'https://lh3.googleusercontent.com/a/ACg8ocSampleAvatar=s96-c',
     ]);
     $t->assertEquals('1092837465', $norm['google_id'] ?? null);
     $t->assertEquals('maria@example.com', $norm['email'] ?? null);
     $t->assertTrue($norm['email_verified'] ?? false);
     $t->assertEquals('Maria Silva', $norm['name'] ?? null);
+    $t->assertEquals('https://lh3.googleusercontent.com/a/ACg8ocSampleAvatar=s96-c', $norm['picture'] ?? null);
+
+    // Rejeita URL de avatar fora do domínio confiável googleusercontent.com (proteção SSRF)
+    $ssrfAttempt = GoogleAuthService::normalizeUserInfo([
+        'sub'            => '1092837465',
+        'email'          => 'maria@example.com',
+        'email_verified' => true,
+        'name'           => 'Maria',
+        'picture'        => 'http://169.254.169.254/latest/meta-data/',
+    ]);
+    $t->assertTrue(is_array($ssrfAttempt) && array_key_exists('picture', $ssrfAttempt));
+    $t->assertEquals(null, $ssrfAttempt['picture']);
 
     // Rejeita payload sem e-mail válido
     $invalid = GoogleAuthService::normalizeUserInfo(['sub' => '123', 'email' => 'invalido']);

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import {
     ArrowRight,
@@ -16,6 +16,7 @@ import {
 import type { TreeHistoryItem, TreeSuggestionItem } from '../types';
 import { apiFetch, buildUrl } from '../lib/api';
 import { createMapTileLayer } from '../lib/mapTiles';
+import BeforeAfterSlider, { type ComparisonPhotoItem } from '../components/BeforeAfterSlider';
 
 interface TreeDetailIslandProps {
     treeId: number;
@@ -223,6 +224,38 @@ export default function TreeDetailIsland({
         return 'Atualização da ficha';
     };
 
+    // Monta lista cronológica (mais antiga -> mais recente) de fotografias distintas para o comparador Antes & Depois
+    const comparisonPhotos = useMemo<ComparisonPhotoItem[]>(() => {
+        const items: ComparisonPhotoItem[] = [];
+        const seen = new Set<string>();
+        const isRealPhoto = (url: string | null | undefined): url is string =>
+            Boolean(url && !url.startsWith('data:image/svg+xml'));
+
+        // `history` vem do backend em ordem decrescente; invertemos para cronológica
+        const chronological = [...history].reverse();
+        for (const ev of chronological) {
+            if (isRealPhoto(ev.photo_url) && !seen.has(ev.photo_url)) {
+                seen.add(ev.photo_url);
+                items.push({
+                    url: ev.photo_url,
+                    dateLabel: ev.created_at.split(' ')[0] || ev.created_at,
+                    caption: eventLabel(ev.event_type),
+                });
+            }
+        }
+
+        // Garante que a fotografia principal atual esteja no comparador se diferir do histórico
+        if (isRealPhoto(photoUrl) && !seen.has(photoUrl)) {
+            items.push({
+                url: photoUrl,
+                dateLabel: 'Atual',
+                caption: 'Fotografia principal',
+            });
+        }
+
+        return items;
+    }, [history, photoUrl]);
+
     return (
         <div className="space-y-8">
             {/* Barra de Apadrinhamento / Acompanhamento Cidadão */}
@@ -253,10 +286,19 @@ export default function TreeDetailIsland({
                 </button>
             </div>
 
+            {/* Comparador Fotográfico Interativo Antes & Depois (ativo a partir de 2 fotos distintas) */}
+            {comparisonPhotos.length >= 2 && (
+                <BeforeAfterSlider
+                    photos={comparisonPhotos}
+                    speciesName={speciesName}
+                    onOpenLightbox={setLightboxSrc}
+                />
+            )}
+
             {/* Prontuário Fitossanitário — Linha do Tempo & Fotos Comparativas */}
             {history.length > 0 && (
                 <div className="plate-card rounded-2xl p-6">
-                    <div className="mb-5 flex items-center justify-between gap-3 border-b border-stone-line pb-4">
+                    <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-stone-line pb-4">
                         <div>
                             <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-ink-950">
                                 <Clock className="h-5 w-5 text-canopy-700" />
@@ -264,6 +306,11 @@ export default function TreeDetailIsland({
                             </h2>
                             <p className="mt-1 text-xs text-ink-500">
                                 Evolução temporal do espécime, mudanças de estado e fotografias comparativas
+                                {comparisonPhotos.length < 2 && (
+                                    <span className="ml-1 text-canopy-800">
+                                        — ao enviar uma nova foto na edição, o comparador Antes &amp; Depois é ativado automaticamente.
+                                    </span>
+                                )}
                             </p>
                         </div>
                         <span className="rounded-full border border-stone-line bg-canvas px-2.5 py-1 font-mono text-[11px] font-semibold text-ink-600">

@@ -7,6 +7,7 @@ use GreenAir\Models\Badge;
 use GreenAir\Models\TreeFollower;
 use GreenAir\Services\UploadService;
 use GreenAir\Services\AuthService;
+use GreenAir\Services\GoogleAuthService;
 use GreenAir\Services\StatsService;
 use GreenAir\Services\BadgeService;
 use Database;
@@ -95,12 +96,16 @@ class DashboardController extends Controller
     public function profileForm(Request $request): void
     {
         $user = $this->auth();
-        $fullUser = (new User())->findWithLevel((int) $user['id']);
+        $userModel = new User();
+        $fullUser = $userModel->findWithLevel((int) $user['id']);
 
         $this->view('dashboard.profile', [
-            'pageTitle' => 'Meu Perfil — Green Air',
-            'user'      => $fullUser,
-            'nextLevel' => $this->getNextLevelProgress((int) ($fullUser['points'] ?? 0)),
+            'pageTitle'     => 'Meu Perfil — Green Air',
+            'user'          => $fullUser,
+            'nextLevel'     => $this->getNextLevelProgress((int) ($fullUser['points'] ?? 0)),
+            'emailVerified' => $fullUser ? $userModel->isUserEmailVerified($fullUser) : true,
+            'hasGoogle'     => !empty($fullUser['google_id']),
+            'googleEnabled' => (new GoogleAuthService())->isConfigured(),
         ]);
     }
 
@@ -140,11 +145,14 @@ class DashboardController extends Controller
         if (!empty($errors)) {
             $fullUser = $userModel->findWithLevel($userId);
             $this->view('dashboard.profile', [
-                'pageTitle' => 'Meu Perfil — Green Air',
-                'user'      => $fullUser,
-                'nextLevel' => $this->getNextLevelProgress((int) ($fullUser['points'] ?? 0)),
-                'errors'    => $errors,
-                'error'     => 'Corrija os campos destacados abaixo.',
+                'pageTitle'     => 'Meu Perfil — Green Air',
+                'user'          => $fullUser,
+                'nextLevel'     => $this->getNextLevelProgress((int) ($fullUser['points'] ?? 0)),
+                'emailVerified' => $fullUser ? $userModel->isUserEmailVerified($fullUser) : true,
+                'hasGoogle'     => !empty($fullUser['google_id']),
+                'googleEnabled' => (new GoogleAuthService())->isConfigured(),
+                'errors'        => $errors,
+                'error'         => 'Corrija os campos destacados abaixo.',
             ]);
             return;
         }
@@ -163,11 +171,14 @@ class DashboardController extends Controller
             if (!$uploadResult['success']) {
                 $fullUser = $userModel->findWithLevel($userId);
                 $this->view('dashboard.profile', [
-                    'pageTitle' => 'Meu Perfil — Green Air',
-                    'user'      => $fullUser,
-                    'nextLevel' => $this->getNextLevelProgress((int) ($fullUser['points'] ?? 0)),
-                    'errors'    => ['photo' => $uploadResult['message']],
-                    'error'     => $uploadResult['message'],
+                    'pageTitle'     => 'Meu Perfil — Green Air',
+                    'user'          => $fullUser,
+                    'nextLevel'     => $this->getNextLevelProgress((int) ($fullUser['points'] ?? 0)),
+                    'emailVerified' => $fullUser ? $userModel->isUserEmailVerified($fullUser) : true,
+                    'hasGoogle'     => !empty($fullUser['google_id']),
+                    'googleEnabled' => (new GoogleAuthService())->isConfigured(),
+                    'errors'        => ['photo' => $uploadResult['message']],
+                    'error'         => $uploadResult['message'],
                 ]);
                 return;
             }

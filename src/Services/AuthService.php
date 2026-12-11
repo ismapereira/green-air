@@ -115,6 +115,7 @@ class AuthService
         // 1. Conta já vinculada pelo google_id
         $existingByGoogle = $this->userModel->findByGoogleId($googleId);
         if ($existingByGoogle) {
+            $existingByGoogle = $this->maybeSyncGoogleAvatar($existingByGoogle, $profile['picture'] ?? null);
             $this->createSession($existingByGoogle);
             return [
                 'success' => true,
@@ -137,6 +138,7 @@ class AuthService
         if ($existingByEmail) {
             $this->userModel->linkGoogleAccount((int) $existingByEmail['id'], $googleId);
             $fresh = $this->userModel->findWithLevel((int) $existingByEmail['id']) ?? $existingByEmail;
+            $fresh = $this->maybeSyncGoogleAvatar($fresh, $profile['picture'] ?? null);
             $this->createSession($fresh);
             return [
                 'success' => true,
@@ -157,6 +159,7 @@ class AuthService
             return ['success' => false, 'message' => 'Erro ao iniciar sua sessão.'];
         }
 
+        $fresh = $this->maybeSyncGoogleAvatar($fresh, $profile['picture'] ?? null);
         $this->createSession($fresh);
         return [
             'success' => true,
@@ -209,6 +212,58 @@ class AuthService
     // ============================================================
     // Métodos privados
     // ============================================================
+
+    /**
+     * Baixa e sanitiza via GD o avatar do Google apenas se o usuário ainda não tiver foto local
+     */
+    private function maybeSyncGoogleAvatar(array $user, ?string $pictureUrl): array
+    {
+        if (!empty($user['photo']) || empty($pictureUrl) || !function_exists('curl_init')) {
+            return $user;
+        }
+
+        $parts = parse_url($pictureUrl);
+        $host = strtolower((string) ($parts['host'] ?? ''));
+        if (strtolower((string) ($parts['scheme'] ?? '')) !== 'https' || !str_ends_with($host, 'googleusercontent.com')) {
+            return $user;
+        }
+
+        $tmpFile = tempnam(sys_get_temp_dir(), 'ga_gavatar_');
+        if ($tmpFile === false) {
+            return $user;
+        }
+
+        try {
+            $ch = curl_init($pictureUrl);
+            curl_setopt_array($ch, [
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_TIMEOUT        => 5,
+                CURLOPT_CONNECTTIMEOUT => 3,
+                CURLOPT_FOLLOWLOCATION => false,
+                CURLOPT_SSL_VERIFYPEER => true,
+            ]);
+            $bytes = curl_exec($ch);
+            $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            curl_close($ch);
+
+            if (!is_string($bytes) || $httpCode !== 200 || strlen($bytes) < 200 || strlen($bytes) > 2 * 1024 * 1024) {
+                return $user;
+            }
+
+            file_put_contents($tmpFile, $bytes);
+            $upload = (new UploadService())->processImageFile($tmpFile, UPLOAD_USERS, 'user', false, false);
+            if (!empty($upload['success']) && !empty($upload['filename'])) {
+                $this->userModel->updateProfile((int) $user['id'], ['photo' => $upload['filename']]);
+                $user['photo'] = $upload['filename'];
+            }
+        } catch (\Throwable) {
+            // Falha silenciosa — avatar nunca bloqueia o login
+        } finally {
+            @unlink($tmpFile);
+        }
+
+        return $user;
+    }
 
     /**
      * Cria a sessão do usuário

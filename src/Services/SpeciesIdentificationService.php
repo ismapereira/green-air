@@ -4,7 +4,9 @@ namespace GreenAir\Services;
 /**
  * SpeciesIdentificationService — Identificação botânica assistida por foto
  * Suporta Pl@ntNet API (PLANTNET_API_KEY) e Gemini Vision API (GEMINI_API_KEY)
- * Faz pareamento automático das espécies sugeridas com o catálogo interno `tree_species`
+ * Faz pareamento automático das espécies sugeridas com o catálogo interno `tree_species`,
+ * registra diagnósticos sanitizados (sem expor chaves) em storage/logs/species_ai.log
+ * e aplica fallback automático de modelo Gemini caso o modelo principal retorne HTTP 404.
  *
  * @package GreenAir\Services
  */
@@ -12,11 +14,19 @@ class SpeciesIdentificationService
 {
     private string $plantNetKey;
     private string $geminiKey;
+    private string $geminiModel;
+    private ?string $lastErrorCode = null;
 
-    public function __construct(?string $plantNetKey = null, ?string $geminiKey = null)
-    {
+    public function __construct(
+        ?string $plantNetKey = null,
+        ?string $geminiKey = null,
+        ?string $geminiModel = null
+    ) {
         $this->plantNetKey = trim($plantNetKey ?? (defined('PLANTNET_API_KEY') ? PLANTNET_API_KEY : ''));
         $this->geminiKey   = trim($geminiKey ?? (defined('GEMINI_API_KEY') ? GEMINI_API_KEY : ''));
+        $rawModel = trim($geminiModel ?? (defined('GEMINI_MODEL') ? GEMINI_MODEL : 'gemini-2.5-flash'));
+        // Permite apenas caracteres seguros de identificador de modelo (previne path traversal na URL)
+        $this->geminiModel = preg_match('/^[a-zA-Z0-9._-]{3,64}$/', $rawModel) ? $rawModel : 'gemini-2.5-flash';
     }
 
     /**
@@ -28,20 +38,79 @@ class SpeciesIdentificationService
     }
 
     /**
+     * Retorna a extensão de arquivo correspondente ao MIME validado para envio multipart
+     */
+    public static function extensionForMime(string $mimeType): string
+    {
+        return match (strtolower(trim($mimeType))) {
+            'image/png'  => 'png',
+            'image/webp' => 'webp',
+            default      => 'jpg',
+        };
+    }
+
+    /**
+     * Interpreta o texto JSON devolvido pelo Gemini Vision, removendo blocos markdown ```json ... ```
+     *
+     * @return array<int, array{common_name: string, scientific_name: string, confidence: float}>
+     */
+    public static function parseGeminiJsonText(string $text): array
+    {
+        $clean = trim($text);
+        if ($clean === '') {
+            return [];
+        }
+
+        // Remove cercas markdown opcionais (```json ... ``` ou ``` ... ```)
+        if (preg_match('/```(?:json)?\s*(\{.*\})\s*```/s', $clean, $m)) {
+            $clean = $m[1];
+        } elseif (!str_starts_with($clean, '{') && preg_match('/(\{.*\})/s', $clean, $m)) {
+            $clean = $m[1];
+        }
+
+        $parsed = json_decode($clean, true);
+        if (!is_array($parsed) || empty($parsed['results']) || !is_array($parsed['results'])) {
+            return [];
+        }
+
+        $out = [];
+        foreach (array_slice($parsed['results'], 0, 3) as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $common = trim((string) ($item['common_name'] ?? ''));
+            $sci    = trim((string) ($item['scientific_name'] ?? ''));
+            if ($common === '' && $sci === '') {
+                continue;
+            }
+            $out[] = [
+                'common_name'     => $common !== '' ? $common : $sci,
+                'scientific_name' => $sci,
+                'confidence'      => (float) ($item['confidence'] ?? 0),
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
      * Identifica prováveis espécies arbóreas a partir de uma fotografia local
      *
      * @param string $imagePath    Caminho do arquivo de imagem validado
      * @param string $mimeType     MIME real (image/jpeg, image/png, image/webp)
      * @param array  $localCatalog Lista de espécies cadastradas na tabela `tree_species`
-     * @return array{success: bool, configured: bool, provider: ?string, suggestions: array, message: string}
+     * @return array{success: bool, configured: bool, provider: ?string, error_code: ?string, suggestions: array, message: string}
      */
     public function identify(string $imagePath, string $mimeType, array $localCatalog): array
     {
+        $this->lastErrorCode = null;
+
         if (!is_file($imagePath)) {
             return [
                 'success'     => false,
                 'configured'  => $this->isConfigured(),
                 'provider'    => null,
+                'error_code'  => 'file_missing',
                 'suggestions' => [],
                 'message'     => 'Arquivo de imagem não encontrado para análise.',
             ];
@@ -52,6 +121,7 @@ class SpeciesIdentificationService
                 'success'     => true,
                 'configured'  => false,
                 'provider'    => null,
+                'error_code'  => 'not_configured',
                 'suggestions' => [],
                 'message'     => 'Configure PLANTNET_API_KEY ou GEMINI_API_KEY no arquivo .env para ativar a identificação automática por foto.',
             ];
@@ -62,6 +132,7 @@ class SpeciesIdentificationService
                 'success'     => false,
                 'configured'  => true,
                 'provider'    => null,
+                'error_code'  => 'curl_missing',
                 'suggestions' => [],
                 'message'     => 'Extensão PHP cURL indisponível no servidor.',
             ];
@@ -85,8 +156,9 @@ class SpeciesIdentificationService
                 'success'     => true,
                 'configured'  => true,
                 'provider'    => $provider,
+                'error_code'  => $this->lastErrorCode,
                 'suggestions' => [],
-                'message'     => 'Não foi possível identificar a espécie nesta imagem. Tente fotografar folhas, flores ou tronco mais de perto.',
+                'message'     => $this->diagnosticMessageForError($this->lastErrorCode),
             ];
         }
 
@@ -111,6 +183,7 @@ class SpeciesIdentificationService
             'success'     => true,
             'configured'  => true,
             'provider'    => $provider,
+            'error_code'  => null,
             'suggestions' => $enriched,
             'message'     => 'Sugestões botânicas geradas com sucesso.',
         ];
@@ -171,27 +244,41 @@ class SpeciesIdentificationService
         $url = 'https://my-api.plantnet.org/v2/identify/all?include-related-images=false&no-reject=false&nb-results=3&lang=pt&api-key='
             . rawurlencode($this->plantNetKey);
 
+        $ext = self::extensionForMime($mimeType);
+
         $ch = curl_init($url);
         curl_setopt_array($ch, [
             CURLOPT_POST           => true,
             CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 8,
             CURLOPT_TIMEOUT        => 15,
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_SSL_VERIFYHOST => 2,
             CURLOPT_POSTFIELDS     => [
                 'organs' => 'auto',
-                'images' => new \CURLFile($imagePath, $mimeType, 'tree.jpg'),
+                'images' => new \CURLFile($imagePath, $mimeType, 'tree.' . $ext),
             ],
         ]);
 
         $response = curl_exec($ch);
+        $curlErr  = curl_error($ch);
         $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
         curl_close($ch);
 
-        if (!is_string($response) || $httpCode < 200 || $httpCode >= 300) {
+        if (!is_string($response) || $httpCode === 0) {
+            $this->lastErrorCode = 'network_error';
+            $this->logDiagnostic('plantnet', $httpCode, 'Falha cURL/SSL: ' . ($curlErr ?: 'sem resposta'));
+            return [];
+        }
+
+        if ($httpCode < 200 || $httpCode >= 300) {
+            $this->classifyHttpFailure('plantnet', $httpCode, $response);
             return [];
         }
 
         $json = json_decode($response, true);
         if (!is_array($json) || empty($json['results']) || !is_array($json['results'])) {
+            $this->lastErrorCode = 'not_found';
             return [];
         }
 
@@ -216,19 +303,22 @@ class SpeciesIdentificationService
     }
 
     /**
-     * Consulta a API Gemini Vision solicitando resposta JSON estruturada das 3 espécies mais prováveis
+     * Consulta a API Gemini Vision com fallback automático de modelo caso ocorra HTTP 404
      */
     private function callGeminiVision(string $imagePath, string $mimeType): array
     {
         $bytes = @file_get_contents($imagePath);
         if ($bytes === false) {
+            $this->lastErrorCode = 'file_missing';
             return [];
         }
 
-        $url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key='
-            . rawurlencode($this->geminiKey);
+        $modelsToTry = [$this->geminiModel];
+        if ($this->geminiModel !== 'gemini-2.0-flash') {
+            $modelsToTry[] = 'gemini-2.0-flash';
+        }
 
-        $payload = [
+        $payload = json_encode([
             'contents' => [[
                 'parts' => [
                     [
@@ -246,48 +336,125 @@ class SpeciesIdentificationService
                 'responseMimeType' => 'application/json',
                 'temperature'      => 0.2,
             ],
-        ];
-
-        $ch = curl_init($url);
-        curl_setopt_array($ch, [
-            CURLOPT_POST           => true,
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_TIMEOUT        => 18,
-            CURLOPT_HTTPHEADER     => ['Content-Type: application/json'],
-            CURLOPT_POSTFIELDS     => json_encode($payload),
         ]);
 
-        $response = curl_exec($ch);
-        $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
+        foreach ($modelsToTry as $idx => $model) {
+            $url = 'https://generativelanguage.googleapis.com/v1beta/models/'
+                . rawurlencode($model)
+                . ':generateContent?key=' . rawurlencode($this->geminiKey);
 
-        if (!is_string($response) || $httpCode < 200 || $httpCode >= 300) {
-            return [];
-        }
+            $ch = curl_init($url);
+            curl_setopt_array($ch, [
+                CURLOPT_POST           => true,
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_CONNECTTIMEOUT => 8,
+                CURLOPT_TIMEOUT        => 18,
+                CURLOPT_SSL_VERIFYPEER => true,
+                CURLOPT_SSL_VERIFYHOST => 2,
+                CURLOPT_HTTPHEADER     => ['Content-Type: application/json'],
+                CURLOPT_POSTFIELDS     => $payload,
+            ]);
 
-        $json = json_decode($response, true);
-        $text = $json['candidates'][0]['content']['parts'][0]['text'] ?? '';
-        if (!is_string($text) || trim($text) === '') {
-            return [];
-        }
+            $response = curl_exec($ch);
+            $curlErr  = curl_error($ch);
+            $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            curl_close($ch);
 
-        $parsed = json_decode($text, true);
-        if (!is_array($parsed) || empty($parsed['results']) || !is_array($parsed['results'])) {
-            return [];
-        }
+            if (!is_string($response) || $httpCode === 0) {
+                $this->lastErrorCode = 'network_error';
+                $this->logDiagnostic('gemini:' . $model, $httpCode, 'Falha cURL/SSL: ' . ($curlErr ?: 'sem resposta'));
+                return [];
+            }
 
-        $out = [];
-        foreach (array_slice($parsed['results'], 0, 3) as $item) {
-            if (!is_array($item)) {
+            // Se o modelo principal retornou 404, tenta automaticamente o modelo fallback
+            if ($httpCode === 404 && $idx === 0 && count($modelsToTry) > 1) {
+                $this->logDiagnostic('gemini:' . $model, $httpCode, 'Modelo indisponível; tentando fallback ' . $modelsToTry[1]);
                 continue;
             }
-            $out[] = [
-                'common_name'     => (string) ($item['common_name'] ?? ''),
-                'scientific_name' => (string) ($item['scientific_name'] ?? ''),
-                'confidence'      => (float) ($item['confidence'] ?? 0),
-            ];
+
+            if ($httpCode < 200 || $httpCode >= 300) {
+                $this->classifyHttpFailure('gemini:' . $model, $httpCode, $response);
+                return [];
+            }
+
+            $json = json_decode($response, true);
+            $text = $json['candidates'][0]['content']['parts'][0]['text'] ?? '';
+            if (!is_string($text) || trim($text) === '') {
+                $this->lastErrorCode = 'not_found';
+                return [];
+            }
+
+            $results = self::parseGeminiJsonText($text);
+            if (empty($results)) {
+                $this->lastErrorCode = 'not_found';
+            }
+            return $results;
         }
-        return $out;
+
+        return [];
+    }
+
+    /**
+     * Classifica códigos HTTP de erro dos provedores de IA e grava diagnóstico sanitizado
+     */
+    private function classifyHttpFailure(string $provider, int $httpCode, string $response): void
+    {
+        $snippet = '';
+        $decoded = json_decode($response, true);
+        if (is_array($decoded)) {
+            $snippet = (string) ($decoded['error']['message'] ?? $decoded['message'] ?? '');
+        }
+        $snippet = mb_substr(trim((string) preg_replace('/\s+/', ' ', $snippet)), 0, 180);
+
+        if ($httpCode === 401 || $httpCode === 403) {
+            $this->lastErrorCode = 'auth_error';
+        } elseif ($httpCode === 429) {
+            $this->lastErrorCode = 'quota_exceeded';
+        } elseif ($httpCode === 404 && str_starts_with($provider, 'plantnet')) {
+            // Na API Pl@ntNet, HTTP 404 significa "Espécie não encontrada na imagem"
+            $this->lastErrorCode = 'not_found';
+            return;
+        } else {
+            $this->lastErrorCode = 'http_error';
+        }
+
+        $this->logDiagnostic($provider, $httpCode, $snippet !== '' ? $snippet : 'Erro HTTP sem detalhe');
+    }
+
+    /**
+     * Traduz o código interno de erro em orientação amigável para o usuário em PT-BR
+     */
+    private function diagnosticMessageForError(?string $errorCode): string
+    {
+        return match ($errorCode) {
+            'auth_error' => 'A chave de API de identificação botânica foi recusada (HTTP 401/403). Revise PLANTNET_API_KEY ou GEMINI_API_KEY no arquivo .env.',
+            'quota_exceeded' => 'Cota temporária do serviço de IA atingida (HTTP 429). Tente novamente em instantes ou selecione a espécie manualmente.',
+            'network_error' => 'Não foi possível conectar à API de visão botânica (falha de rede ou SSL no servidor). Consulte storage/logs/species_ai.log.',
+            'http_error' => 'O serviço externo de identificação retornou um erro temporário. Consulte storage/logs/species_ai.log ou selecione a espécie manualmente.',
+            default => 'Não foi possível identificar a espécie nesta imagem. Tente fotografar folhas, flores ou tronco mais de perto.',
+        };
+    }
+
+    /**
+     * Grava diagnóstico operacional sem nunca registrar chaves de API ou tokens sensíveis
+     */
+    private function logDiagnostic(string $provider, int $httpCode, string $reason): void
+    {
+        if (!defined('STORAGE_PATH')) {
+            return;
+        }
+        $logDir = STORAGE_PATH . '/logs';
+        if (!is_dir($logDir)) {
+            @mkdir($logDir, 0755, true);
+        }
+        $line = sprintf(
+            "[%s] provider=%s http=%d reason=%s\n",
+            date('Y-m-d H:i:s'),
+            $provider,
+            $httpCode,
+            str_replace(["\r", "\n"], ' ', $reason)
+        );
+        @file_put_contents($logDir . '/species_ai.log', $line, FILE_APPEND | LOCK_EX);
     }
 
     /**

@@ -36,8 +36,8 @@ $detailIslandProps = [
         'previous_status_name' => $h['previous_status_name'] ?? null,
         'new_status_name'      => $h['new_status_name'] ?? null,
         'notes'                => $h['notes'] ?? null,
-        'photo_url'            => !empty($h['photo']) ? url('uploads/trees/' . $h['photo']) : null,
-        'thumb_url'            => !empty($h['photo']) ? tree_thumb_url((string) $h['photo']) : null,
+        'photo_url'            => (!empty($h['photo']) && $h['photo'] !== 'imported-placeholder') ? tree_photo_url((string) $h['photo']) : null,
+        'thumb_url'            => (!empty($h['photo']) && $h['photo'] !== 'imported-placeholder') ? tree_thumb_url((string) $h['photo']) : null,
         'created_at'           => date('d/m/Y H:i', strtotime((string) ($h['created_at'] ?? 'now'))),
     ], $history ?? []),
 ];

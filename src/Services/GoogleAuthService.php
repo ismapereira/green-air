@@ -127,7 +127,7 @@ class GoogleAuthService
     /**
      * Normaliza e valida o payload OpenID Connect retornado pelo Google (função pura testável)
      *
-     * @return array{google_id: string, email: string, email_verified: bool, name: string}|null
+     * @return array{google_id: string, email: string, email_verified: bool, name: string, picture: ?string}|null
      */
     public static function normalizeUserInfo(array $payload): ?array
     {
@@ -135,6 +135,7 @@ class GoogleAuthService
         $email = mb_strtolower(trim((string) ($payload['email'] ?? '')));
         $verified = filter_var($payload['email_verified'] ?? false, FILTER_VALIDATE_BOOLEAN);
         $name = trim((string) ($payload['name'] ?? ''));
+        $pictureRaw = trim((string) ($payload['picture'] ?? ''));
 
         if ($sub === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             return null;
@@ -144,11 +145,23 @@ class GoogleAuthService
             $name = explode('@', $email)[0] ?: 'Guardião Green Air';
         }
 
+        // Allowlist estrita de domínio Google para avatar (previne SSRF)
+        $picture = null;
+        if ($pictureRaw !== '' && filter_var($pictureRaw, FILTER_VALIDATE_URL)) {
+            $parts = parse_url($pictureRaw);
+            $scheme = strtolower((string) ($parts['scheme'] ?? ''));
+            $host = strtolower((string) ($parts['host'] ?? ''));
+            if ($scheme === 'https' && ($host === 'googleusercontent.com' || str_ends_with($host, '.googleusercontent.com'))) {
+                $picture = $pictureRaw;
+            }
+        }
+
         return [
             'google_id'      => mb_substr($sub, 0, 64),
             'email'          => $email,
             'email_verified' => $verified,
             'name'           => mb_substr($name, 0, 100),
+            'picture'        => $picture,
         ];
     }
 

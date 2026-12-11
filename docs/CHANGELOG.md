@@ -4,6 +4,21 @@ Todas as mudanças notáveis do projeto são documentadas neste arquivo.
 
 O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [5.3.0] — 2026-12-10
+
+### Selos de Conta & Avatar Google, Importador Assíncrono em Lotes, Comparador Antes & Depois e Hardening da IA Botânica
+
+#### Adicionado
+- **Selos de Segurança no `/perfil` & Sincronização do Avatar Google:** `DashboardController` e `resources/views/dashboard/profile.php` exibem agora o card **"Segurança da Conta"** com selos de status de **E-mail Verificado** (com botão inline de reenvio) e **Google OAuth Vinculado**; `GoogleAuthService::normalizeUserInfo()` valida URLs de avatar com allowlist HTTPS `googleusercontent.com` (proteção anti-SSRF) e `AuthService::maybeSyncGoogleAvatar()` baixa e sanitiza automaticamente a foto de perfil via PHP GD no primeiro acesso Google.
+- **Importador Assíncrono em Lotes AJAX (`200 árvores/lote`):** nova ilha React `resources/ts/islands/BulkImportIsland.tsx` + parser client-side CSV/GeoJSON `resources/ts/lib/importParser.ts` (suporta até 25.000 linhas sem timeout PHP na InfinityFree), barra de progresso em tempo real, botão cancelar e novo endpoint `POST /admin/importar/lote` (`AdminImportController::processBatch`, `ImportService::parseBatchRows()`), mantendo o envio server-side clássico como fallback colapsável.
+- **Comparador Fotográfico Interativo "Antes & Depois" (`/arvore/{id}`):** novo componente reutilizável `resources/ts/components/BeforeAfterSlider.tsx` integrado em `TreeDetailIsland.tsx`, com divisória arrastável (mouse, toque e teclado), seletores de datas quando há 3+ fotos históricas e preservação automática da foto original em `TreeCrudController::update()` para árvores anteriores à v5.0.
+
+#### Corrigido & Melhorado
+- **Hardening da IA de Espécies por Foto (`src/Services/SpeciesIdentificationService.php`):** atualizado modelo padrão Gemini Vision para `gemini-2.5-flash` (configurável via `GEMINI_MODEL` no `.env` com fallback automático para `gemini-2.0-flash` em HTTP 404), adicionado `parseGeminiJsonText()` tolerante a cercas markdown ````json`, corrigida extensão multipart no Pl@ntNet conforme MIME real (`extensionForMime`), adicionadas mensagens claras de diagnóstico (HTTP 401/403, 429, rede/SSL) e log sanitizado sem exposição de chaves em `storage/logs/species_ai.log`.
+- **Cobertura de Testes Unitários Expandida:** novos casos em `tests/Unit/ImportAndSystemTest.php`, `tests/Unit/SpeciesIdentificationServiceTest.php` e `tests/Unit/OAuthAndMailDriversTest.php` cobrindo lotes JSON assíncronos, parsing markdown Gemini/MIME e allowlist anti-SSRF do avatar Google.
+
+---
+
 ## [5.2.0] — 2026-12-07
 
 ### Login Social Google OAuth 2.0, Verificação de E-mail & Drivers HTTP Brevo/Resend

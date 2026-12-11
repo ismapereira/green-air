@@ -1,6 +1,6 @@
 <?php
 /**
- * Importador em Lote CSV / GeoJSON (/admin/importar) — Green Air v5.1
+ * Importador em Lote CSV / GeoJSON (/admin/importar) — Green Air v5.3
  *
  * @var array|null $preview
  * @var array|null $result
@@ -29,9 +29,19 @@
         </div>
     </div>
 
-    <!-- Formulário de Upload -->
-    <form method="POST" action="<?= url('admin/importar') ?>" enctype="multipart/form-data"
-          class="plate-card space-y-5 rounded-2xl p-6">
+    <!-- Ilha React: Importador Assíncrono em Lotes (200 árvores/lote sem timeout) -->
+    <?= island('bulk-import', [
+        'batchUrl'      => 'admin/importar/lote',
+        'treesAdminUrl' => url('admin/arvores'),
+    ]) ?>
+
+    <!-- Alternativa Clássica Server-Side (Fallback sem JS até 2.000 árvores) -->
+    <details class="plate-card rounded-2xl p-5" <?= is_array($preview) ? 'open' : '' ?>>
+        <summary class="cursor-pointer text-xs font-semibold text-ink-600 hover:text-canopy-900">
+            Usar modo clássico server-side (envio único até 2.000 linhas)
+        </summary>
+        <form method="POST" action="<?= url('admin/importar') ?>" enctype="multipart/form-data"
+              class="mt-4 space-y-5 border-t border-stone-line pt-4">
         <input type="hidden" name="_csrf" value="<?= e($csrfToken ?? '') ?>">
 
         <div>
@@ -65,7 +75,8 @@
                 <?= icon('check', 'w-4 h-4') ?> Importar Agora para o Atlas
             </button>
         </div>
-    </form>
+        </form>
+    </details>
 
     <!-- Resultado / Pré-visualização -->
     <?php if (is_array($preview)): ?>

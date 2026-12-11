@@ -151,9 +151,10 @@ $router->group(['prefix' => '/admin', 'middleware' => ['auth', 'admin']], functi
     $router->post('/status/{id}/editar', [AdminStatusController::class, 'update']);
     $router->post('/status/{id}/excluir', [AdminStatusController::class, 'delete']);
 
-    // Importação em Lote (CSV / GeoJSON)
+    // Importação em Lote (CSV / GeoJSON síncrono + lotes assíncronos AJAX para grandes bases)
     $router->get('/importar', [AdminImportController::class, 'index']);
     $router->post('/importar', [AdminImportController::class, 'process']);
+    $router->post('/importar/lote', [AdminImportController::class, 'processBatch']);
     $router->get('/importar/modelo', [AdminImportController::class, 'sample']);
 
     // Trilha de Auditoria

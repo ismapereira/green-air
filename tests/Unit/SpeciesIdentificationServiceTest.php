@@ -38,3 +38,17 @@ $runner->test('SpeciesIdentificationService degrada graciosamente quando nenhuma
 
     @unlink($tmp);
 });
+
+$runner->test('SpeciesIdentificationService extrai JSON do Gemini mesmo com cerca markdown e mapeia MIME corretamente', function (TestRunner $t) {
+    $fenced = "```json\n{\"results\":[{\"common_name\":\"Ipê-Roxo\",\"scientific_name\":\"Handroanthus impetiginosus\",\"confidence\":92}]}\n```";
+    $parsed = SpeciesIdentificationService::parseGeminiJsonText($fenced);
+
+    $t->assertEquals(1, count($parsed));
+    $t->assertEquals('Ipê-Roxo', $parsed[0]['common_name']);
+    $t->assertEquals('Handroanthus impetiginosus', $parsed[0]['scientific_name']);
+    $t->assertEquals(92.0, $parsed[0]['confidence']);
+
+    $t->assertEquals('png', SpeciesIdentificationService::extensionForMime('image/png'));
+    $t->assertEquals('webp', SpeciesIdentificationService::extensionForMime('image/webp'));
+    $t->assertEquals('jpg', SpeciesIdentificationService::extensionForMime('image/jpeg'));
+});

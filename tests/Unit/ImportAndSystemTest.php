@@ -45,6 +45,29 @@ $runner->test('ImportService analisa GeoJSON RFC 7946 extraindo [lng, lat] corre
     $t->assertEquals(5, $parsed['valid'][0]['species_id']);
 });
 
+$runner->test('ImportService::parseBatchRows valida lotes JSON assíncronos (até 250 linhas/lote)', function (TestRunner $t) {
+    $species = [
+        ['id' => 1, 'name' => 'Não identificada', 'scientific_name' => null],
+        ['id' => 7, 'name' => 'Sibipiruna', 'scientific_name' => 'Cenostigma pluviosum'],
+    ];
+    $statuses = [
+        ['id' => 1, 'name' => 'Saudável'],
+        ['id' => 3, 'name' => 'Risco de Queda'],
+    ];
+
+    $service = new ImportService();
+    $batch = $service->parseBatchRows([
+        ['line' => 1, 'especie' => 'Sibipiruna', 'status' => 'Risco de Queda', 'porte' => 'Grande', 'latitude' => -23.55, 'longitude' => -46.63, 'endereco' => 'Parque Ibirapuera'],
+        ['line' => 2, 'especie' => 'Sibipiruna', 'status' => 'Saudável', 'latitude' => 120.5, 'longitude' => -46.63],
+    ], $species, $statuses, 200);
+
+    $t->assertEquals(2, $batch['total_rows']);
+    $t->assertEquals(1, count($batch['valid']));
+    $t->assertEquals(1, count($batch['errors']));
+    $t->assertEquals(7, $batch['valid'][0]['species_id']);
+    $t->assertEquals(3, $batch['valid'][0]['status_id']);
+});
+
 $runner->test('SystemDiagnosticsService gera thumbnails WebP faltantes em lote (backfill)', function (TestRunner $t) {
     if (!extension_loaded('gd')) {
         $t->assertTrue(true);

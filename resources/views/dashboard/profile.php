@@ -54,6 +54,53 @@ $initials = mb_strtoupper(mb_substr(trim((string) ($user['name'] ?? 'U')), 0, 2)
                         </p>
                     <?php endif; ?>
                 </div>
+
+                <!-- Selos de Segurança & Métodos de Acesso -->
+                <div class="mt-4 space-y-2.5 rounded-xl border border-stone-line bg-canvas p-4 text-left">
+                    <p class="font-mono text-[10px] font-bold uppercase tracking-wider text-ink-400">
+                        Segurança da Conta
+                    </p>
+
+                    <div class="flex items-center justify-between gap-2 text-xs">
+                        <span class="text-ink-600">E-mail</span>
+                        <?php if (!isset($emailVerified) || $emailVerified): ?>
+                            <span class="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+                                <?= icon('check-circle', 'w-3 h-3') ?> Verificado
+                            </span>
+                        <?php else: ?>
+                            <span class="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
+                                <?= icon('clock', 'w-3 h-3') ?> Pendente
+                            </span>
+                        <?php endif; ?>
+                    </div>
+
+                    <div class="flex items-center justify-between gap-2 text-xs">
+                        <span class="text-ink-600">Google OAuth</span>
+                        <?php if (!empty($hasGoogle)): ?>
+                            <span class="inline-flex items-center gap-1 rounded-full border border-canopy-200 bg-canopy-50 px-2.5 py-0.5 text-[11px] font-semibold text-canopy-900">
+                                <?= icon('shield', 'w-3 h-3') ?> Vinculado
+                            </span>
+                        <?php else: ?>
+                            <span class="rounded-full border border-stone-line bg-surface px-2.5 py-0.5 text-[11px] font-medium text-ink-500">
+                                Senha local
+                            </span>
+                        <?php endif; ?>
+                    </div>
+
+                    <?php if (isset($emailVerified) && !$emailVerified): ?>
+                        <form method="POST" action="<?= url('verificar-email/reenviar') ?>" class="pt-1">
+                            <input type="hidden" name="_csrf" value="<?= e($csrfToken) ?>">
+                            <button type="submit"
+                                    class="w-full rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-[11px] font-semibold text-amber-900 hover:bg-amber-100">
+                                Reenviar e-mail de confirmação
+                            </button>
+                        </form>
+                    <?php elseif (empty($hasGoogle) && !empty($googleEnabled)): ?>
+                        <p class="pt-1 text-[11px] leading-relaxed text-ink-500">
+                            Ao entrar com Google usando o mesmo e-mail, sua conta é vinculada automaticamente.
+                        </p>
+                    <?php endif; ?>
+                </div>
             </div>
         </aside>
 

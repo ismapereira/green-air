@@ -105,4 +105,49 @@ class AdminImportController extends Controller
             'createMissingSpecies' => $createMissingSpecies,
         ], 'admin');
     }
+
+    /**
+     * API JSON — Processa um lote assíncrono (até 250 linhas por chamada) enviado pelo BulkImportIsland
+     * Permite importar bases municipais com 10.000+ árvores sem estourar o timeout da hospedagem
+     * POST /admin/importar/lote (auth + admin + csrf)
+     */
+    public function processBatch(Request $request): void
+    {
+        $admin = $this->auth();
+        $rows = $request->input('rows');
+        $createMissing = filter_var($request->input('create_missing_species', false), FILTER_VALIDATE_BOOLEAN);
+        $isLastBatch   = filter_var($request->input('is_last_batch', true), FILTER_VALIDATE_BOOLEAN);
+
+        if (!is_array($rows) || empty($rows)) {
+            $this->json([
+                'success' => false,
+                'message' => 'Nenhuma linha enviada neste lote.',
+            ], 422);
+        }
+
+        $speciesList = (new TreeSpecies())->allSorted();
+        $statusList  = (new TreeStatus())->allSorted();
+        $service     = new ImportService();
+
+        $parsed = $service->parseBatchRows($rows, $speciesList, $statusList, 250);
+        $commit = ['inserted' => 0, 'species_created' => 0];
+
+        if (!empty($parsed['valid'])) {
+            $commit = $service->commitRows(
+                $parsed['valid'],
+                (int) ($admin['id'] ?? 1),
+                $createMissing,
+                $isLastBatch
+            );
+        } elseif ($isLastBatch) {
+            \GreenAir\Services\StatsService::invalidateCache();
+        }
+
+        $this->json([
+            'success'         => true,
+            'inserted'        => $commit['inserted'],
+            'species_created' => $commit['species_created'],
+            'errors'          => $parsed['errors'],
+        ]);
+    }
 }

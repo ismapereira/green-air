@@ -40,6 +40,45 @@ class ImportService
             ? $this->extractGeoJsonRows($raw)
             : $this->extractCsvRows($raw);
 
+        return array_merge(
+            ['format' => $format],
+            $this->validateMappedRows($rawRows, $speciesList, $statusList, self::MAX_ROWS)
+        );
+    }
+
+    /**
+     * Valida e normaliza um lote JSON de linhas brutas enviado via AJAX (/admin/importar/lote)
+     * Reutiliza 100% da validação server-side contra coordenadas inválidas e XSS
+     *
+     * @return array{valid: array, errors: array, total_rows: int}
+     */
+    public function parseBatchRows(array $inputRows, array $speciesList, array $statusList, int $maxBatch = 250): array
+    {
+        $mapped = [];
+        foreach ($inputRows as $idx => $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $lineNum = isset($item['line']) && is_numeric($item['line']) ? (int) $item['line'] : ($idx + 1);
+            $norm = [];
+            foreach ($item as $k => $v) {
+                if (is_scalar($v)) {
+                    $norm[$this->normalize((string) $k)] = (string) $v;
+                }
+            }
+            $mapped[$lineNum] = $this->mapAliases($norm);
+        }
+
+        return $this->validateMappedRows($mapped, $speciesList, $statusList, max(1, min(500, $maxBatch)));
+    }
+
+    /**
+     * Validação e mapeamento centralizado de linhas normalizadas (compartilhado entre arquivo e lote AJAX)
+     *
+     * @return array{valid: array, errors: array, total_rows: int}
+     */
+    private function validateMappedRows(array $rawRows, array $speciesList, array $statusList, int $maxRows): array
+    {
         $speciesMap = $this->buildLookupMap($speciesList, 'name', 'scientific_name');
         $statusMap  = $this->buildLookupMap($statusList, 'name', null);
 
@@ -53,10 +92,10 @@ class ImportService
         $count = 0;
 
         foreach ($rawRows as $rowIdx => $record) {
-            if ($count >= self::MAX_ROWS) {
+            if ($count >= $maxRows) {
                 $errors[] = [
                     'line'    => $rowIdx,
-                    'message' => 'Limite máximo de ' . self::MAX_ROWS . ' registros por arquivo atingido. Divida o arquivo em lotes.',
+                    'message' => 'Limite máximo de ' . $maxRows . ' registros por lote atingido.',
                 ];
                 break;
             }
@@ -113,7 +152,6 @@ class ImportService
         }
 
         return [
-            'format'     => $format,
             'valid'      => $valid,
             'errors'     => $errors,
             'total_rows' => $count,
@@ -125,8 +163,12 @@ class ImportService
      *
      * @return array{inserted: int, species_created: int}
      */
-    public function commitRows(array $validRows, int $actorUserId, bool $createMissingSpecies = false): array
-    {
+    public function commitRows(
+        array $validRows,
+        int $actorUserId,
+        bool $createMissingSpecies = false,
+        bool $flushCache = true
+    ): array {
         if (empty($validRows)) {
             return ['inserted' => 0, 'species_created' => 0];
         }
@@ -213,7 +255,9 @@ class ImportService
             'species_created' => $speciesCreatedCount,
         ], $actorUserId);
 
-        StatsService::invalidateCache();
+        if ($flushCache) {
+            StatsService::invalidateCache();
+        }
 
         return [
             'inserted'        => $inserted,

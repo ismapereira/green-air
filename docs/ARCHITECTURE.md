@@ -1,4 +1,4 @@
-# Arquitetura — Green Air v5.2
+# Arquitetura — Green Air v5.3
 
 ## Visão Geral (Arquitetura Híbrida PHP 8.2 + Ilhas React 19 / TypeScript)
 
@@ -49,6 +49,8 @@ GreenAir\Core\App
 - `resources/ts/lib/heatmapLayer.ts`: Camada nativa HTML5 Canvas de Mapa de Calor (*Heatmap*) para Leaflet, sem dependências CJS legadas.
 - `resources/ts/lib/exif.ts`: Parser binário EXIF APP1/TIFF client-side (zero dependências) para extrair GPS de fotografias JPEG de campo antes da compressão.
 - `resources/ts/lib/offlineQueue.ts`: Fila persistente em IndexedDB (`green-air-field-v1`) para Modo Campo Offline-First com sincronização automática.
+- `resources/ts/lib/importParser.ts`: Parser client-side RFC-4180 CSV (`;` / `,`, UTF-8 BOM) e GeoJSON RFC 7946 para fatiamento de grandes inventários (até 25.000 linhas) em lotes de 200 registros.
+- `resources/ts/components/BeforeAfterSlider.tsx`: Comparador fotográfico interativo "Antes & Depois" com arraste por ponteiro/toque/teclado e seletor de datas históricas.
 - `resources/ts/types/index.ts`: Contratos TypeScript estritos espelhando os payloads do backend PHP.
 - `resources/ts/islands/`:
   - `NavbarIsland.tsx` — Navegação editorial, popover de notificações AJAX e dropdown de conta.
@@ -56,8 +58,9 @@ GreenAir\Core\App
   - `HomeCountersIsland.tsx` — Telemetria animada na Homepage.
   - `MapExplorerIsland.tsx` — Mapa Leaflet + MarkerCluster com marcadores por status, troca Atlas/Satélite/OSM, busca + geocoding, GPS e drawer de detalhes.
   - `TreeFormIsland.tsx` — Estúdio de cadastro/edição com mapa, geocoding reverso, dropzone com compressão client-side e busca de espécie.
-  - `TreeDetailIsland.tsx` — Mini-mapa interativo, lightbox fotográfico, linha do tempo fitossanitária, botão Apadrinhar/Acompanhar e envio AJAX de sugestões.
+  - `TreeDetailIsland.tsx` — Mini-mapa interativo, lightbox fotográfico, comparador Antes & Depois (`BeforeAfterSlider`), linha do tempo fitossanitária, botão Apadrinhar/Acompanhar e envio AJAX de sugestões.
   - `BotanicalPlateIsland.tsx` — Estúdio de placa botânica imprimível com QR Code vetorial SVG gerado offline (`qrcode`).
+  - `BulkImportIsland.tsx` — Importador assíncrono em lotes AJAX (200 árvores/lote) com dry-run imediato, barra de progresso e cancelamento seguro.
   - `AnalyticsIsland.tsx` — Gráficos Chart.js 4, painel de impacto ecológico e central de dados abertos.
   - `NotificationsIsland.tsx` — Central de notificações com leitura em tempo real.
   - `ConfirmActionIsland.tsx` — Modal acessível de confirmação para ações destrutivas.
