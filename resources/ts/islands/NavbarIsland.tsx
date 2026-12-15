@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
     Map,
     BookOpen,
@@ -25,6 +25,7 @@ import type { UserSession, NotificationItem } from '@/types';
 import { apiFetch, appUrl, emitToast } from '@/lib/api';
 import { formatRelativeTime } from '@/lib/status';
 import { countOfflineTrees, syncOfflineTrees } from '@/lib/offlineQueue';
+import { buildGroupedNotifications, isNotificationUnread } from '@/lib/notificationGroups';
 
 interface NavbarProps {
     currentPath: string;
@@ -108,18 +109,56 @@ export default function NavbarIsland({
 
     const notifRef = useRef<HTMLDivElement>(null);
     const accountRef = useRef<HTMLDivElement>(null);
+    const lastNotifFetchRef = useRef<number>(0);
+    const syncTimerRef = useRef<number | null>(null);
 
-    // Sincroniza contador quando a central /notificacoes atualiza leituras
+    // Agrupa notificações não lidas do mesmo tipo no popover compacto do sino
+    const groupedPopoverNotifications = useMemo(
+        () => buildGroupedNotifications(notifications, true),
+        [notifications]
+    );
+
+    // Sincroniza contador com debounce leve (180ms) para consolidar rajadas de eventos
     useEffect(() => {
         const handleSync = (event: Event) => {
             const detail = (event as CustomEvent<{ unread?: number }>).detail;
             if (typeof detail?.unread === 'number') {
-                setUnreadCount(detail.unread);
+                if (syncTimerRef.current !== null) {
+                    window.clearTimeout(syncTimerRef.current);
+                }
+                const targetUnread = detail.unread;
+                syncTimerRef.current = window.setTimeout(() => {
+                    setUnreadCount(targetUnread);
+                    syncTimerRef.current = null;
+                }, 180);
             }
         };
         window.addEventListener('greenair:notifications-updated', handleSync);
-        return () => window.removeEventListener('greenair:notifications-updated', handleSync);
+        return () => {
+            window.removeEventListener('greenair:notifications-updated', handleSync);
+            if (syncTimerRef.current !== null) {
+                window.clearTimeout(syncTimerRef.current);
+            }
+        };
     }, []);
+
+    // Recarrega lista do sino via API com debounce/cooldown mínimo de 8s ao abrir o popover
+    const refreshNotificationsDebounced = () => {
+        if (!user) return;
+        const now = Date.now();
+        if (now - lastNotifFetchRef.current < 8000) {
+            return;
+        }
+        lastNotifFetchRef.current = now;
+        apiFetch<{ success: boolean; unread: number; data: NotificationItem[] }>('api/notificacoes')
+            .then((res) => {
+                if (res.success && Array.isArray(res.data)) {
+                    setNotifications(res.data);
+                    setUnreadCount(res.unread);
+                }
+            })
+            .catch(() => undefined);
+    };
 
     // Fecha popovers ao clicar fora ou pressionar Escape
     useEffect(() => {
@@ -161,6 +200,31 @@ export default function NavbarIsland({
             );
         } catch {
             emitToast('error', 'Não foi possível marcar a notificação como lida.');
+        }
+    };
+
+    const handleMarkTypeRead = async (type: string) => {
+        if (busyNotif) return;
+        setBusyNotif(true);
+        try {
+            const res = await apiFetch<{ success: boolean; unread: number }>(
+                'api/notificacoes/ler-tipo',
+                {
+                    method: 'POST',
+                    body: JSON.stringify({ type }),
+                }
+            );
+            setNotifications((prev) =>
+                prev.map((n) => (n.type === type ? { ...n, is_read: 1 } : n))
+            );
+            setUnreadCount(res.unread);
+            window.dispatchEvent(
+                new CustomEvent('greenair:notifications-updated', { detail: { unread: res.unread } })
+            );
+        } catch {
+            emitToast('error', 'Não foi possível marcar o grupo como lido.');
+        } finally {
+            setBusyNotif(false);
         }
     };
 
@@ -286,8 +350,12 @@ export default function NavbarIsland({
                                 <button
                                     type="button"
                                     onClick={() => {
-                                        setNotifOpen((v) => !v);
+                                        const willOpen = !notifOpen;
+                                        setNotifOpen(willOpen);
                                         setAccountOpen(false);
+                                        if (willOpen) {
+                                            refreshNotificationsDebounced();
+                                        }
                                     }}
                                     className="relative flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-surface text-ink-600 transition-colors hover:border-line-strong hover:text-ink-950"
                                     aria-label="Abrir notificações"
@@ -321,16 +389,58 @@ export default function NavbarIsland({
                                         </div>
 
                                         <div className="max-h-80 divide-y divide-line overflow-y-auto">
-                                            {notifications.length === 0 ? (
+                                            {groupedPopoverNotifications.length === 0 ? (
                                                 <div className="px-4 py-8 text-center text-sm text-ink-400">
                                                     Nenhuma notificação recente.
                                                 </div>
                                             ) : (
-                                                notifications.map((n) => {
-                                                    const unread = !n.is_read || n.is_read === 0;
+                                                groupedPopoverNotifications.map((entry) => {
+                                                    if (entry.kind === 'group') {
+                                                        return (
+                                                            <div
+                                                                key={entry.key}
+                                                                className="flex items-start gap-3 bg-canopy-50/60 px-4 py-3 text-left transition-colors"
+                                                            >
+                                                                <span className="mt-1 flex h-4.5 min-w-4.5 shrink-0 items-center justify-center rounded-full bg-canopy-800 px-1 font-mono text-[10px] font-bold text-canvas">
+                                                                    {entry.items.length}
+                                                                </span>
+                                                                <div className="min-w-0 flex-1">
+                                                                    <p className="text-xs font-semibold text-ink-950">
+                                                                        {entry.items.length} {entry.label.toLowerCase()}
+                                                                    </p>
+                                                                    <p className="mt-0.5 line-clamp-2 text-xs text-ink-600">
+                                                                        {entry.latest.message}
+                                                                    </p>
+                                                                    <div className="mt-1.5 flex items-center gap-3 text-[11px] text-ink-400">
+                                                                        <span>{formatRelativeTime(entry.latest.created_at)}</span>
+                                                                        {entry.latest.link && (
+                                                                            <a
+                                                                                href={appUrl(entry.latest.link)}
+                                                                                className="font-medium text-canopy-700 hover:underline"
+                                                                            >
+                                                                                Abrir
+                                                                            </a>
+                                                                        )}
+                                                                    </div>
+                                                                </div>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => handleMarkTypeRead(entry.type)}
+                                                                    disabled={busyNotif}
+                                                                    className="rounded-md p-1 text-ink-400 hover:bg-surface-subtle hover:text-canopy-700 disabled:opacity-50"
+                                                                    title="Marcar grupo como lido"
+                                                                >
+                                                                    <CheckCheck className="h-3.5 w-3.5" />
+                                                                </button>
+                                                            </div>
+                                                        );
+                                                    }
+
+                                                    const n = entry.item;
+                                                    const unread = isNotificationUnread(n);
                                                     return (
                                                         <div
-                                                            key={n.id}
+                                                            key={entry.key}
                                                             className={`flex items-start gap-3 px-4 py-3 text-left transition-colors ${
                                                                 unread ? 'bg-canopy-50/50' : 'bg-surface'
                                                             }`}

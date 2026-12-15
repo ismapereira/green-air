@@ -66,6 +66,30 @@ class NotificationController extends Controller
     }
 
     /**
+     * Marca todas as notificações não lidas de um mesmo tipo como lidas (agrupamento em 1 clique)
+     * POST /api/notificacoes/ler-tipo
+     */
+    public function markTypeRead(Request $request): void
+    {
+        $this->validateCsrf();
+        $user = $this->auth();
+        $type = trim((string) $request->input('type', ''));
+
+        if ($type === '' || !preg_match('/^[a-zA-Z0-9_-]{1,50}$/', $type)) {
+            $this->json(['success' => false, 'message' => 'Tipo de notificação inválido.'], 422);
+        }
+
+        $notifModel = new Notification();
+        $notifModel->markTypeAsRead((int) $user['id'], $type);
+
+        $this->json([
+            'success' => true,
+            'type'    => $type,
+            'unread'  => $notifModel->countUnread((int) $user['id']),
+        ]);
+    }
+
+    /**
      * Marca todas as notificações como lidas (suporta AJAX JSON e form POST)
      */
     public function markAllRead(Request $request): void

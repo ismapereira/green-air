@@ -104,10 +104,11 @@ $router->group(['middleware' => ['auth']], function ($router) {
     // Gamificação & Conquistas
     $router->get('/badges', [DashboardController::class, 'badges']);
 
-    // Notificações (Web + API AJAX)
+    // Notificações (Web + API AJAX + leitura em lote por tipo)
     $router->get('/notificacoes', [NotificationController::class, 'index']);
     $router->get('/api/notificacoes', [NotificationController::class, 'apiList']);
     $router->post('/api/notificacoes/ler/{id}', [NotificationController::class, 'markRead']);
+    $router->post('/api/notificacoes/ler-tipo', [NotificationController::class, 'markTypeRead']);
     $router->post('/api/notificacoes/ler-todas', [NotificationController::class, 'markAllRead']);
     $router->post('/notificacoes/ler/{id}', [NotificationController::class, 'markRead']);
     $router->post('/notificacoes/ler-todas', [NotificationController::class, 'markAllRead']);

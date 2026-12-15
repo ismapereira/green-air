@@ -1,4 +1,4 @@
-# Banco de Dados — Green Air v5.2
+# Banco de Dados — Green Air v5.3
 
 > **Compatibilidade:** O schema `green_air` da v3.x/v4.x foi 100% preservado sem migrações destrutivas. Na v5.1, execute `php database/migrate.php` — ou clique em **"Aplicar Migrations Pendentes"** diretamente em `/admin/sistema` (sem SSH!) — para criar de forma idempotente `idx_trees_lat_lng`, soft-delete (`trees.deleted_at`, `trees.deleted_by`), `tree_history`, `audit_logs` e `tree_followers`. Mesmo antes da migration, todos os models degradam graciosamente sem erros.
 
@@ -158,6 +158,9 @@ CREATE INDEX idx_trees_user ON trees(user_id);
 
 -- Rate limiting de login
 CREATE INDEX idx_login_attempts_email ON login_attempts(email, attempted_at);
+
+-- Curadoria e fila de moderação por categoria + status (v5.3)
+CREATE INDEX idx_community_cat_status ON community_suggestions(category, status);
 ```
 
 ## Seeds Padrão

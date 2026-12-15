@@ -65,6 +65,22 @@ class Notification extends Model
     }
 
     /**
+     * Marca como lidas todas as notificações não lidas de um determinado tipo (para leitura de grupos em 1 clique)
+     */
+    public function markTypeAsRead(int $userId, string $type): bool
+    {
+        $cleanType = trim((string) preg_replace('/[^a-zA-Z0-9_-]/', '', $type));
+        if ($cleanType === '') {
+            return false;
+        }
+
+        return $this->execute(
+            "UPDATE notifications SET is_read = 1 WHERE user_id = :uid AND type = :type AND is_read = 0",
+            ['uid' => $userId, 'type' => mb_substr($cleanType, 0, 50)]
+        );
+    }
+
+    /**
      * Cria uma nova notificação
      * 
      * @param int $userId Destinatário

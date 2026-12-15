@@ -59,6 +59,10 @@ class MigrationService
                 'label'   => 'Coluna users.email_verified_at + tabela email_verifications',
                 'applied' => $this->columnExists('users', 'email_verified_at') && $this->tableExists('email_verifications'),
             ],
+            'idx_community_cat_status' => [
+                'label'   => 'Índice composto community_suggestions(category, status)',
+                'applied' => $this->indexExists('community_suggestions', 'idx_community_cat_status'),
+            ],
         ];
     }
 
@@ -164,6 +168,10 @@ class MigrationService
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
             'ok'
         );
+
+        $results['idx_community_cat_status'] = $this->indexExists('community_suggestions', 'idx_community_cat_status')
+            ? 'já existe'
+            : $this->execStep('CREATE INDEX idx_community_cat_status ON community_suggestions (category, status)', 'criado');
 
         return $results;
     }

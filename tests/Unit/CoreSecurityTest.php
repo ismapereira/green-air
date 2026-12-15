@@ -70,3 +70,23 @@ $runner->test('Helpers de domínio formatam código editorial e semântica de st
     $t->assertEquals('risk', tree_status_meta('Risco de Queda')['slug']);
     $t->assertEquals('sick', tree_status_meta('Doente')['slug']);
 });
+
+$runner->test('Rotas críticas de curadoria e leitura por tipo exigem Auth, Admin e CSRF', function (TestRunner $t) {
+    $router = new Router();
+    require ROOT_PATH . '/routes/web.php';
+
+    $_SERVER['REQUEST_METHOD'] = 'POST';
+    $_SERVER['REQUEST_URI'] = '/Desenvolvimentos/green-air/api/notificacoes/ler-tipo';
+    $matchNotif = $router->resolve(new Request());
+    $t->assertTrue($matchNotif !== null);
+    $t->assertTrue(in_array('auth', $matchNotif['middlewares'], true));
+    $t->assertTrue(in_array('csrf', $matchNotif['middlewares'], true));
+
+    $_SERVER['REQUEST_URI'] = '/Desenvolvimentos/green-air/admin/sugestoes/15/aprovar-especie';
+    $matchApprove = $router->resolve(new Request());
+    $t->assertTrue($matchApprove !== null);
+    $t->assertTrue(in_array('auth', $matchApprove['middlewares'], true));
+    $t->assertTrue(in_array('admin', $matchApprove['middlewares'], true));
+    $t->assertTrue(in_array('csrf', $matchApprove['middlewares'], true));
+    $t->assertEquals('15', $matchApprove['params']['id']);
+});

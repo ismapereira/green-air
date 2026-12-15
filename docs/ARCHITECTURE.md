@@ -50,6 +50,7 @@ GreenAir\Core\App
 - `resources/ts/lib/exif.ts`: Parser binário EXIF APP1/TIFF client-side (zero dependências) para extrair GPS de fotografias JPEG de campo antes da compressão.
 - `resources/ts/lib/offlineQueue.ts`: Fila persistente em IndexedDB (`green-air-field-v1`) para Modo Campo Offline-First com sincronização automática.
 - `resources/ts/lib/importParser.ts`: Parser client-side RFC-4180 CSV (`;` / `,`, UTF-8 BOM) e GeoJSON RFC 7946 para fatiamento de grandes inventários (até 25.000 linhas) em lotes de 200 registros.
+- `resources/ts/lib/notificationGroups.ts`: Utilitário puro de agrupamento visual de notificações não lidas do mesmo tipo (usado em `NotificationsIsland` e no popover do sino da `NavbarIsland`).
 - `resources/ts/components/BeforeAfterSlider.tsx`: Comparador fotográfico interativo "Antes & Depois" com arraste por ponteiro/toque/teclado e seletor de datas históricas.
 - `resources/ts/types/index.ts`: Contratos TypeScript estritos espelhando os payloads do backend PHP.
 - `resources/ts/islands/`:

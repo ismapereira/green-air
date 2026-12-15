@@ -182,5 +182,6 @@ CREATE INDEX idx_login_attempts_email ON login_attempts(email, attempted_at);
 CREATE INDEX idx_suggestions_tree ON tree_suggestions(tree_id);
 CREATE INDEX idx_suggestions_status ON tree_suggestions(status);
 CREATE INDEX idx_community_status ON community_suggestions(status);
+CREATE INDEX idx_community_cat_status ON community_suggestions(category, status);
 CREATE INDEX idx_community_user ON community_suggestions(user_id);
 CREATE INDEX idx_user_badges_user ON user_badges(user_id);
