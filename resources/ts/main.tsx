@@ -25,6 +25,7 @@ const ISLAND_REGISTRY: Record<string, React.LazyExoticComponent<ComponentType<an
     'confirm-button': lazy(() => import('@/islands/ConfirmActionIsland')),
     'confirm-action': lazy(() => import('@/islands/ConfirmActionIsland')),
     'bulk-import': lazy(() => import('@/islands/BulkImportIsland')),
+    'social-card': lazy(() => import('@/islands/SocialCardIsland')),
 };
 
 interface ErrorBoundaryState {

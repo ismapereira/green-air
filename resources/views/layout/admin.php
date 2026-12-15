@@ -14,10 +14,11 @@
 use GreenAir\Core\Vite;
 
 $adminNav = [
-    ['path' => '/admin',           'label' => 'Visão Geral', 'icon' => 'grid',  'exact' => true],
-    ['path' => '/admin/arvores',   'label' => 'Árvores',     'icon' => 'tree',  'exact' => false],
-    ['path' => '/admin/especies',  'label' => 'Espécies',    'icon' => 'leaf',  'exact' => false],
-    ['path' => '/admin/status',    'label' => 'Status',      'icon' => 'tag',   'exact' => false],
+    ['path' => '/admin',           'label' => 'Visão Geral', 'icon' => 'grid',      'exact' => true],
+    ['path' => '/admin/alertas',   'label' => 'Alertas',     'icon' => 'warning',   'exact' => false],
+    ['path' => '/admin/arvores',   'label' => 'Árvores',     'icon' => 'tree',      'exact' => false],
+    ['path' => '/admin/especies',  'label' => 'Espécies',    'icon' => 'leaf',      'exact' => false],
+    ['path' => '/admin/status',    'label' => 'Status',      'icon' => 'tag',       'exact' => false],
     ['path' => '/admin/sugestoes', 'label' => 'Moderação',   'icon' => 'bulb',      'exact' => false],
     ['path' => '/admin/usuarios',  'label' => 'Usuários',    'icon' => 'users',     'exact' => false],
     ['path' => '/admin/importar',  'label' => 'Importar',    'icon' => 'download',  'exact' => false],
@@ -46,6 +47,8 @@ $toastProps = [
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,400&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <script>(function(){try{var s=localStorage.getItem('greenair_theme');var d=s?s==='dark':window.matchMedia('(prefers-color-scheme:dark)').matches;if(d){document.documentElement.classList.add('dark');document.documentElement.dataset.theme='dark';var m=document.querySelector('meta[name="theme-color"]');if(m)m.content='#0D1511';}}catch(e){}})();</script>
 
     <?= Vite::headTags() ?>
     <?= $head ?? '' ?>
@@ -106,10 +109,19 @@ $toastProps = [
                     <span>/</span>
                     <span class="text-ink-800"><?= e(str_replace(' — Admin Green Air', '', $pageTitle ?? 'Painel')) ?></span>
                 </div>
-                <a href="<?= url('cadastrar-arvore') ?>" class="inline-flex items-center gap-1.5 rounded-lg bg-canopy-800 px-3.5 py-2 text-xs font-semibold text-white hover:bg-canopy-900">
-                    <?= icon('plus', 'w-3.5 h-3.5') ?> Nova Árvore
-                </a>
+                <div class="flex items-center gap-2">
+                    <button type="button" id="admin-theme-toggle"
+                            title="Alternar modo claro / Floresta Noturna"
+                            aria-label="Alternar modo escuro"
+                            class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-surface text-ink-600 transition-colors hover:border-line-strong hover:text-ink-950">
+                        <span class="text-xs font-semibold" id="admin-theme-icon">☾</span>
+                    </button>
+                    <a href="<?= url('cadastrar-arvore') ?>" class="inline-flex items-center gap-1.5 rounded-lg bg-canopy-800 px-3.5 py-2 text-xs font-semibold text-white hover:bg-canopy-900">
+                        <?= icon('plus', 'w-3.5 h-3.5') ?> Nova Árvore
+                    </a>
+                </div>
             </header>
+            <script>(function(){var btn=document.getElementById('admin-theme-toggle'),ic=document.getElementById('admin-theme-icon');if(!btn||!ic)return;var sync=function(){var d=document.documentElement.classList.contains('dark');ic.textContent=d?'☀':'☾';};sync();btn.addEventListener('click',function(){var d=document.documentElement.classList.toggle('dark');document.documentElement.dataset.theme=d?'dark':'light';try{localStorage.setItem('greenair_theme',d?'dark':'light');}catch(e){}sync();});})();</script>
 
             <main class="flex-1 p-6 lg:p-8">
                 <div class="mx-auto max-w-6xl">

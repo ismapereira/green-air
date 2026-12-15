@@ -47,14 +47,15 @@ export default function MapExplorerIsland({ species, statuses, isAuthenticated }
     const heatmapRef = useRef<CanvasHeatmapLayer | null>(null);
     const gpsMarkerRef = useRef<L.Marker | null>(null);
 
-    // Estado dos filtros e dados
+    // Estado dos filtros e dados (lê ?species_id= e ?risk_only=1 da URL quando vindo da Enciclopédia/Alertas)
+    const initialParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
     const [trees, setTrees] = useState<TreeMapItem[]>([]);
     const [loading, setLoading] = useState(true);
-    const [speciesId, setSpeciesId] = useState('');
-    const [statusId, setStatusId] = useState('');
+    const [speciesId, setSpeciesId] = useState(() => initialParams?.get('species_id') || '');
+    const [statusId, setStatusId] = useState(() => initialParams?.get('status_id') || '');
     const [sizeFilter, setSizeFilter] = useState('');
     const [searchText, setSearchText] = useState('');
-    const [riskOnly, setRiskOnly] = useState(false);
+    const [riskOnly, setRiskOnly] = useState(() => initialParams?.get('risk_only') === '1');
     const [showHeatmap, setShowHeatmap] = useState(false);
     const [boundsFilter, setBoundsFilter] = useState<string | null>(null);
     const [viewportMoved, setViewportMoved] = useState(false);

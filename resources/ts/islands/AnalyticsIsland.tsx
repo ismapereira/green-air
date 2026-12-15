@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import type { AnalyticsProps, ClimateSnapshot } from '../types';
 import { apiFetch } from '../lib/api';
+import { getActiveTheme, type ThemeMode } from '../lib/theme';
 
 const BOTANICAL_PALETTE = [
     '#143627',
@@ -56,6 +57,24 @@ export default function AnalyticsIsland({
     const [speciesView, setSpeciesView] = useState<'doughnut' | 'bar'>('bar');
     const [copiedApi, setCopiedApi] = useState(false);
     const [climate, setClimate] = useState<ClimateSnapshot | null>(null);
+    const [theme, setTheme] = useState<ThemeMode>(() => getActiveTheme());
+
+    // Recria gráficos automaticamente quando o usuário alterna Claro / Floresta Noturna
+    useEffect(() => {
+        const onTheme = (ev: Event) => {
+            const next = (ev as CustomEvent<{ theme?: ThemeMode }>).detail?.theme;
+            setTheme(next || getActiveTheme());
+        };
+        window.addEventListener('greenair:theme-changed', onTheme);
+        return () => window.removeEventListener('greenair:theme-changed', onTheme);
+    }, []);
+
+    const isDark = theme === 'dark';
+    const chartText = isDark ? '#CFE0D6' : '#36403A';
+    const chartMuted = isDark ? '#99B0A2' : '#66726B';
+    const chartStrong = isDark ? '#F2F6F3' : '#171D1A';
+    const chartGrid = isDark ? '#263A30' : '#EBECE8';
+    const chartBorder = isDark ? '#131F19' : '#FFFFFF';
 
     // Carrega monitoramento climático e qualidade do ar (OpenWeather / Open-Meteo) sem bloquear gráficos
     useEffect(() => {
@@ -89,7 +108,7 @@ export default function AnalyticsIsland({
                         backgroundColor: labels.map(
                             (_label: string, i: number) => BOTANICAL_PALETTE[i % BOTANICAL_PALETTE.length]
                         ),
-                        borderColor: '#FFFFFF',
+                        borderColor: chartBorder,
                         borderWidth: speciesView === 'doughnut' ? 2 : 0,
                         borderRadius: speciesView === 'bar' ? 6 : 0,
                     },
@@ -105,7 +124,7 @@ export default function AnalyticsIsland({
                         position: 'bottom',
                         labels: {
                             font: { family: 'Plus Jakarta Sans', size: 12 },
-                            color: '#36403A',
+                            color: chartText,
                             padding: 14,
                             boxWidth: 10,
                             usePointStyle: true,
@@ -119,14 +138,14 @@ export default function AnalyticsIsland({
                                   beginAtZero: true,
                                   ticks: {
                                       precision: 0,
-                                      color: '#66726B',
+                                      color: chartMuted,
                                       font: { family: 'JetBrains Mono', size: 11 },
                                   },
-                                  grid: { color: '#EBECE8' },
+                                  grid: { color: chartGrid },
                               },
                               y: {
                                   ticks: {
-                                      color: '#171D1A',
+                                      color: chartStrong,
                                       font: { family: 'Plus Jakarta Sans', size: 12, weight: 500 },
                                   },
                                   grid: { display: false },
@@ -137,7 +156,7 @@ export default function AnalyticsIsland({
         });
 
         return () => chart.destroy();
-    }, [speciesDistribution, speciesView]);
+    }, [speciesDistribution, speciesView, isDark]);
 
     // Gráfico de Status de Conservação
     useEffect(() => {
@@ -170,14 +189,14 @@ export default function AnalyticsIsland({
                         beginAtZero: true,
                         ticks: {
                             precision: 0,
-                            color: '#66726B',
+                            color: chartMuted,
                             font: { family: 'JetBrains Mono', size: 11 },
                         },
-                        grid: { color: '#EBECE8' },
+                        grid: { color: chartGrid },
                     },
                     y: {
                         ticks: {
-                            color: '#171D1A',
+                            color: chartStrong,
                             font: { family: 'Plus Jakarta Sans', size: 12, weight: 600 },
                         },
                         grid: { display: false },
@@ -187,7 +206,7 @@ export default function AnalyticsIsland({
         });
 
         return () => chart.destroy();
-    }, [statusDistribution]);
+    }, [statusDistribution, isDark]);
 
     // Gráfico de Crescimento Mensal (12 meses)
     useEffect(() => {
@@ -202,13 +221,13 @@ export default function AnalyticsIsland({
                     {
                         label: 'Novos registros',
                         data: monthlyGrowth.data,
-                        borderColor: '#143627',
-                        backgroundColor: 'rgba(20, 54, 39, 0.08)',
+                        borderColor: isDark ? '#57B082' : '#143627',
+                        backgroundColor: isDark ? 'rgba(87, 176, 130, 0.14)' : 'rgba(20, 54, 39, 0.08)',
                         fill: true,
                         tension: 0.35,
                         borderWidth: 2.5,
-                        pointBackgroundColor: '#143627',
-                        pointBorderColor: '#FFFFFF',
+                        pointBackgroundColor: isDark ? '#57B082' : '#143627',
+                        pointBorderColor: chartBorder,
                         pointBorderWidth: 2,
                         pointRadius: 4,
                         pointHoverRadius: 6,
@@ -224,7 +243,7 @@ export default function AnalyticsIsland({
                 scales: {
                     x: {
                         ticks: {
-                            color: '#66726B',
+                            color: chartMuted,
                             font: { family: 'JetBrains Mono', size: 11 },
                         },
                         grid: { display: false },
@@ -233,17 +252,17 @@ export default function AnalyticsIsland({
                         beginAtZero: true,
                         ticks: {
                             precision: 0,
-                            color: '#66726B',
+                            color: chartMuted,
                             font: { family: 'JetBrains Mono', size: 11 },
                         },
-                        grid: { color: '#EBECE8' },
+                        grid: { color: chartGrid },
                     },
                 },
             },
         });
 
         return () => chart.destroy();
-    }, [monthlyGrowth]);
+    }, [monthlyGrowth, isDark]);
 
     // Gráfico de Porte
     useEffect(() => {
@@ -258,7 +277,7 @@ export default function AnalyticsIsland({
                     {
                         data: sizeDistribution.data,
                         backgroundColor: ['#143627', '#2F855A', '#C26D3A', '#B4BDB7'],
-                        borderColor: '#FFFFFF',
+                        borderColor: chartBorder,
                         borderWidth: 2,
                     },
                 ],
@@ -272,7 +291,7 @@ export default function AnalyticsIsland({
                         position: 'bottom',
                         labels: {
                             font: { family: 'Plus Jakarta Sans', size: 12 },
-                            color: '#36403A',
+                            color: chartText,
                             padding: 14,
                             usePointStyle: true,
                         },
@@ -282,7 +301,7 @@ export default function AnalyticsIsland({
         });
 
         return () => chart.destroy();
-    }, [sizeDistribution]);
+    }, [sizeDistribution, isDark]);
 
     const handleCopyApi = async () => {
         try {

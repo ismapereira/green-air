@@ -88,6 +88,96 @@ $analyticsProps = [
     <!-- Ilha React de Gráficos Chart.js + Impacto + Exportação -->
     <?= island('analytics', $analyticsProps) ?>
 
+    <!-- Comparativo entre Bairros / Regiões (Opção 7 — Green Air v5.4) -->
+    <?php if (!empty($neighborhoods)): ?>
+        <?php $maxRegionTrees = max(1, (int) ($neighborhoods[0]['total'] ?? 1)); ?>
+        <div class="plate-card overflow-hidden rounded-2xl">
+            <div class="flex flex-wrap items-end justify-between gap-3 border-b border-stone-line px-6 py-5">
+                <div>
+                    <p class="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-canopy-700">
+                        Diagnóstico Territorial
+                    </p>
+                    <h2 class="mt-0.5 font-display text-xl font-semibold text-ink-950">
+                        Comparativo entre Bairros e Regiões
+                    </h2>
+                    <p class="mt-1 text-xs text-ink-500">
+                        Distribuição territorial extraída dos endereços mapeados, destacando áreas mais arborizadas e focos de atenção fitossanitária.
+                    </p>
+                </div>
+                <span class="rounded-full border border-stone-line bg-canvas px-3 py-1 font-mono text-[11px] font-semibold text-ink-600">
+                    Top <?= count($neighborhoods) ?> regiões
+                </span>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs">
+                    <thead class="border-b border-stone-line bg-canvas text-[10px] font-bold uppercase tracking-wider text-ink-500">
+                        <tr>
+                            <th class="px-6 py-3">Bairro / Região</th>
+                            <th class="px-4 py-3 text-right">Árvores</th>
+                            <th class="px-4 py-3">Proporção Saudável vs. Atenção</th>
+                            <th class="px-4 py-3 text-right">Saúde</th>
+                            <th class="px-4 py-3 text-right">Atenção / Risco</th>
+                            <th class="px-6 py-3 text-right">Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-stone-line">
+                        <?php foreach ($neighborhoods as $idx => $reg): ?>
+                            <?php
+                            $barWidth = max(6, (int) round(($reg['total'] / $maxRegionTrees) * 100));
+                            $healthyShare = $reg['total'] > 0 ? (int) round(($reg['healthy'] / $reg['total']) * 100) : 0;
+                            ?>
+                            <tr class="hover:bg-canvas/70">
+                                <td class="px-6 py-3.5">
+                                    <div class="flex items-center gap-2.5">
+                                        <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md font-mono text-[11px] font-semibold <?= $idx < 3 ? 'bg-canopy-900 text-canvas' : 'bg-linen text-ink-600' ?>">
+                                            <?= $idx + 1 ?>
+                                        </span>
+                                        <span class="font-semibold text-ink-950"><?= e($reg['region']) ?></span>
+                                    </div>
+                                </td>
+                                <td class="px-4 py-3.5 text-right font-mono font-semibold text-ink-950 tabular-nums">
+                                    <?= (int) $reg['total'] ?>
+                                </td>
+                                <td class="px-4 py-3.5 min-w-[180px]">
+                                    <div class="h-2.5 w-full overflow-hidden rounded-full bg-linen" title="<?= $healthyShare ?>% saudáveis">
+                                        <div class="flex h-full overflow-hidden rounded-full" style="width: <?= $barWidth ?>%">
+                                            <div class="h-full bg-status-healthy" style="width: <?= $healthyShare ?>%"></div>
+                                            <div class="h-full bg-status-pruning" style="width: <?= max(0, 100 - $healthyShare) ?>%"></div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="px-4 py-3.5 text-right font-mono font-semibold tabular-nums <?= $reg['health_rate'] >= 75 ? 'text-status-healthy' : ($reg['health_rate'] >= 50 ? 'text-status-pruning' : 'text-status-risk') ?>">
+                                    <?= e($reg['health_rate']) ?>%
+                                </td>
+                                <td class="px-4 py-3.5 text-right font-mono tabular-nums">
+                                    <?php if ($reg['attention'] > 0): ?>
+                                        <span class="rounded-full border px-2 py-0.5 text-[10px] font-semibold <?= $reg['risk'] > 0 ? 'border-red-200 bg-red-50 text-red-700' : 'border-amber-200 bg-amber-50 text-amber-800' ?>">
+                                            <?= (int) $reg['attention'] ?> pend.<?= $reg['risk'] > 0 ? ' · ' . (int) $reg['risk'] . ' risco' : '' ?>
+                                        </span>
+                                    <?php else: ?>
+                                        <span class="text-ink-400">0</span>
+                                    <?php endif; ?>
+                                </td>
+                                <td class="px-6 py-3.5 text-right whitespace-nowrap">
+                                    <a href="<?= url('arvores?q=' . urlencode($reg['region'])) ?>"
+                                       class="font-semibold text-canopy-800 hover:underline">
+                                        Ver árvores
+                                    </a>
+                                    <span class="mx-1.5 text-ink-300">·</span>
+                                    <a href="<?= url('estatisticas/relatorio?q=' . urlencode($reg['region'])) ?>"
+                                       class="font-semibold text-ink-600 hover:text-canopy-800 hover:underline">
+                                        Boletim
+                                    </a>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    <?php endif; ?>
+
     <!-- Top Contribuidores e Últimos Espécimes -->
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <!-- Top Contribuidores -->

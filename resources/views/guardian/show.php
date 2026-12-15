@@ -47,6 +47,23 @@ $memberSince = !empty($guardian['created_at']) ? date('m/Y', strtotime((string) 
             </div>
 
             <div class="flex flex-wrap items-center gap-2.5">
+                <?= island('social-card', [
+                    'buttonLabel' => 'Card do Guardião',
+                    'payload' => [
+                        'kind'           => 'guardian',
+                        'title'          => (string) $guardian['name'],
+                        'subtitle'       => number_format((int) $guardian['points'], 0, ',', '.') . ' pontos · ' . count($badges) . ' conquista(s) no inventário colaborativo',
+                        'badgeText'      => 'Guardião · ' . (string) $guardian['level_name'],
+                        'photoUrl'       => !empty($guardian['photo']) ? url('uploads/users/' . $guardian['photo']) : null,
+                        'shareUrl'       => url('guardiao/' . $guardian['id']),
+                        'locationOrMeta' => 'Membro ativo desde ' . $memberSince,
+                        'metrics'        => [
+                            ['label' => 'Árvores', 'value' => (string) $totalTrees],
+                            ['label' => 'Espécies', 'value' => (string) ($impact['distinctSpecies'] ?? 0)],
+                            ['label' => 'CO₂ / Ano', 'value' => number_format((int) ($impact['co2PerYearKg'] ?? 0), 0, ',', '.') . ' kg'],
+                        ],
+                    ],
+                ], 'inline-block') ?>
                 <a href="<?= url('ranking') ?>"
                    class="inline-flex items-center gap-1.5 rounded-xl border border-stone-line bg-canvas px-4 py-2.5 text-xs font-semibold text-ink-800 hover:bg-linen">
                     <?= icon('trophy', 'w-4 h-4 text-terracotta-600') ?> Ver Ranking

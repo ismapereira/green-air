@@ -12,21 +12,35 @@ namespace GreenAir\Services;
  */
 class SpeciesIdentificationService
 {
+    private const AI_CACHE_TTL = 600; // 10 minutos para evitar gasto duplicado de cota na mesma foto
+
     private string $plantNetKey;
     private string $geminiKey;
     private string $geminiModel;
+    private CacheService $cache;
     private ?string $lastErrorCode = null;
 
     public function __construct(
         ?string $plantNetKey = null,
         ?string $geminiKey = null,
-        ?string $geminiModel = null
+        ?string $geminiModel = null,
+        ?CacheService $cache = null
     ) {
         $this->plantNetKey = trim($plantNetKey ?? (defined('PLANTNET_API_KEY') ? PLANTNET_API_KEY : ''));
         $this->geminiKey   = trim($geminiKey ?? (defined('GEMINI_API_KEY') ? GEMINI_API_KEY : ''));
         $rawModel = trim($geminiModel ?? (defined('GEMINI_MODEL') ? GEMINI_MODEL : 'gemini-2.5-flash'));
         // Permite apenas caracteres seguros de identificador de modelo (previne path traversal na URL)
         $this->geminiModel = preg_match('/^[a-zA-Z0-9._-]{3,64}$/', $rawModel) ? $rawModel : 'gemini-2.5-flash';
+        $this->cache = $cache ?? new CacheService();
+    }
+
+    /**
+     * Gera a chave determinística de cache baseada no hash SHA-256 do arquivo de imagem
+     */
+    public static function cacheKeyForFile(string $imagePath): ?string
+    {
+        $hash = @hash_file('sha256', $imagePath);
+        return is_string($hash) && strlen($hash) === 64 ? 'ai_species_' . $hash : null;
     }
 
     /**
@@ -138,6 +152,24 @@ class SpeciesIdentificationService
             ];
         }
 
+        // Cache SHA-256 (10 min): evita consumo duplicado de cota se o usuário clicar novamente na mesma foto
+        $cacheKey = self::cacheKeyForFile($imagePath);
+        if ($cacheKey !== null) {
+            $cached = $this->cache->get($cacheKey);
+            if (is_array($cached) && !empty($cached['raw_suggestions'])) {
+                $enrichedCached = $this->enrichWithCatalog($cached['raw_suggestions'], $localCatalog);
+                return [
+                    'success'     => true,
+                    'configured'  => true,
+                    'provider'    => $cached['provider'] ?? null,
+                    'cached'      => true,
+                    'error_code'  => null,
+                    'suggestions' => $enrichedCached,
+                    'message'     => 'Sugestões botânicas recuperadas do cache recente.',
+                ];
+            }
+        }
+
         $rawSuggestions = [];
         $provider = null;
 
@@ -156,14 +188,41 @@ class SpeciesIdentificationService
                 'success'     => true,
                 'configured'  => true,
                 'provider'    => $provider,
+                'cached'      => false,
                 'error_code'  => $this->lastErrorCode,
                 'suggestions' => [],
                 'message'     => $this->diagnosticMessageForError($this->lastErrorCode),
             ];
         }
 
+        // Armazena resultado bruto no cache SHA-256 (pareamento local continua sempre dinâmico!)
+        if ($cacheKey !== null) {
+            $this->cache->set($cacheKey, [
+                'provider'        => $provider,
+                'raw_suggestions' => array_slice($rawSuggestions, 0, 3),
+            ], self::AI_CACHE_TTL);
+        }
+
         // Enriquece cada sugestão com o match exato ou aproximado do catálogo interno
-        $enriched = array_map(function (array $item) use ($localCatalog): array {
+        $enriched = $this->enrichWithCatalog($rawSuggestions, $localCatalog);
+
+        return [
+            'success'     => true,
+            'configured'  => true,
+            'provider'    => $provider,
+            'cached'      => false,
+            'error_code'  => null,
+            'suggestions' => $enriched,
+            'message'     => 'Sugestões botânicas geradas com sucesso.',
+        ];
+    }
+
+    /**
+     * Enriquece sugestões brutas da IA com o pareamento mais atualizado do catálogo `tree_species`
+     */
+    private function enrichWithCatalog(array $rawSuggestions, array $localCatalog): array
+    {
+        return array_map(function (array $item) use ($localCatalog): array {
             $matched = $this->matchLocalSpecies(
                 (string) ($item['scientific_name'] ?? ''),
                 (string) ($item['common_name'] ?? ''),
@@ -178,15 +237,6 @@ class SpeciesIdentificationService
                 'local_species_name' => $matched ? (string) $matched['name'] : null,
             ];
         }, array_slice($rawSuggestions, 0, 3));
-
-        return [
-            'success'     => true,
-            'configured'  => true,
-            'provider'    => $provider,
-            'error_code'  => null,
-            'suggestions' => $enriched,
-            'message'     => 'Sugestões botânicas geradas com sucesso.',
-        ];
     }
 
     /**

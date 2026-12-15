@@ -1,4 +1,4 @@
-# Arquitetura — Green Air v5.3
+# Arquitetura — Green Air v5.4
 
 ## Visão Geral (Arquitetura Híbrida PHP 8.2 + Ilhas React 19 / TypeScript)
 
@@ -20,7 +20,7 @@ GreenAir\Core\App
    ├── Middleware Pipeline (CsrfMiddleware → AuthMiddleware → VerifiedMiddleware → AdminMiddleware → RateLimitMiddleware)
    └── Controller (Web MVC, API JSON, OAuth 2.0, SEO/Sitemap, PWA Manifest/SW)
           ├── Models (PDO Prepared Statements + Soft-Delete + TreeHistory + TreeFollower + EmailVerification + PasswordReset SHA-256)
-          ├── Services (AuthService, GoogleAuthService, RateLimitService, AuditService, MigrationService, SystemDiagnosticsService, ImportService, ClimateService, SpeciesIdentificationService, SpeciesCuratorService, StatsService + CacheService, BadgeService, ExportService, MailService HTTP/SMTP, UploadService GD/WebP)
+          ├── Services (AuthService, GoogleAuthService, RateLimitService, AuditService, MigrationService, SystemDiagnosticsService, ImportService, ClimateService, SpeciesIdentificationService, SpeciesCuratorService, BotanicalGuideService, StatsService + CacheService, BadgeService, ExportService, MailService HTTP/SMTP, UploadService GD/WebP)
           └── Views PHP (layout/base.php ou layout/admin.php)
                  ├── Vite::headTags() / Vite::scriptTags() via manifest.json
                  └── island('nome', $props) → Hidratação React 19 + TypeScript
@@ -51,6 +51,8 @@ GreenAir\Core\App
 - `resources/ts/lib/offlineQueue.ts`: Fila persistente em IndexedDB (`green-air-field-v1`) para Modo Campo Offline-First com sincronização automática.
 - `resources/ts/lib/importParser.ts`: Parser client-side RFC-4180 CSV (`;` / `,`, UTF-8 BOM) e GeoJSON RFC 7946 para fatiamento de grandes inventários (até 25.000 linhas) em lotes de 200 registros.
 - `resources/ts/lib/notificationGroups.ts`: Utilitário puro de agrupamento visual de notificações não lidas do mesmo tipo (usado em `NotificationsIsland` e no popover do sino da `NavbarIsland`).
+- `resources/ts/lib/theme.ts`: Controle do Modo Escuro Editorial (*Floresta Noturna*) com persistência em `localStorage` e evento global para gráficos.
+- `resources/ts/lib/socialCardCanvas.ts`: Renderizador HTML5 Canvas client-side para Cards Sociais Stories (`9:16`) e Feed (`1:1`) com QR Code embutido.
 - `resources/ts/components/BeforeAfterSlider.tsx`: Comparador fotográfico interativo "Antes & Depois" com arraste por ponteiro/toque/teclado e seletor de datas históricas.
 - `resources/ts/types/index.ts`: Contratos TypeScript estritos espelhando os payloads do backend PHP.
 - `resources/ts/islands/`:
@@ -62,6 +64,7 @@ GreenAir\Core\App
   - `TreeDetailIsland.tsx` — Mini-mapa interativo, lightbox fotográfico, comparador Antes & Depois (`BeforeAfterSlider`), linha do tempo fitossanitária, botão Apadrinhar/Acompanhar e envio AJAX de sugestões.
   - `BotanicalPlateIsland.tsx` — Estúdio de placa botânica imprimível com QR Code vetorial SVG gerado offline (`qrcode`).
   - `BulkImportIsland.tsx` — Importador assíncrono em lotes AJAX (200 árvores/lote) com dry-run imediato, barra de progresso e cancelamento seguro.
+  - `SocialCardIsland.tsx` — Modal gerador de Cards Compartilháveis PNG `1080px` (Stories/Feed) via Canvas + Web Share API.
   - `AnalyticsIsland.tsx` — Gráficos Chart.js 4, painel de impacto ecológico e central de dados abertos.
   - `NotificationsIsland.tsx` — Central de notificações com leitura em tempo real.
   - `ConfirmActionIsland.tsx` — Modal acessível de confirmação para ações destrutivas.

@@ -71,6 +71,152 @@
 }
 
 /* ==========================================================================
+ * Modo Escuro Editorial — "Floresta Noturna" (ativado via html.dark)
+ * Mantém alto contraste AA/AAA nos tokens semânticos sem alterar marcação
+ * ========================================================================== */
+html.dark {
+    color-scheme: dark;
+
+    /* Superfícies profundas de floresta noturna */
+    --color-canvas: #0D1511;
+    --color-surface: #131F19;
+    --color-surface-subtle: #1A2A22;
+    --color-linen: #1A2A22;
+    --color-line: #263A30;
+    --color-stone-line: #263A30;
+    --color-line-strong: #375345;
+
+    /* Tinta clara orgânica de alto contraste */
+    --color-ink-950: #F2F6F3;
+    --color-ink-900: #E4EDE8;
+    --color-ink-800: #CFE0D6;
+    --color-ink-700: #B4C8BC;
+    --color-ink-600: #99B0A2;
+    --color-ink-500: #809A8B;
+    --color-ink-400: #688274;
+    --color-ink-300: #4C6558;
+
+    /* Canopy calibrado para legibilidade noturna (bg-canopy-900 + text-canvas = AAA) */
+    --color-canopy-50: #132A1F;
+    --color-canopy-100: #1A3A2B;
+    --color-canopy-200: #234E39;
+    --color-canopy-300: #397D5B;
+    --color-canopy-400: #57B082;
+    --color-canopy-500: #6DC497;
+    --color-canopy-600: #55B383;
+    --color-canopy-700: #6EC698;
+    --color-canopy-800: #27734D;
+    --color-canopy-900: #47B27C;
+    --color-canopy-950: #09140E;
+
+    /* Terracota aquecido para fundo escuro */
+    --color-terracotta-50: #2C1C14;
+    --color-terracotta-100: #3E261B;
+    --color-terracotta-200: #693E2B;
+    --color-terracotta-300: #9C5D3D;
+    --color-terracotta-500: #D88250;
+    --color-terracotta-600: #E49668;
+    --color-terracotta-700: #F2B58F;
+
+    /* Semântica mais luminosa no escuro */
+    --color-status-healthy: #45C283;
+    --color-status-pruning: #E8A23B;
+    --color-status-risk: #EC6B6B;
+    --color-status-sick: #B18CEB;
+
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.32), 0 8px 24px -14px rgba(0, 0, 0, 0.55);
+    --shadow-elevated: 0 14px 36px -12px rgba(0, 0, 0, 0.65), 0 2px 8px rgba(0, 0, 0, 0.35);
+    --shadow-float: 0 14px 36px -10px rgba(0, 0, 0, 0.72), 0 2px 10px rgba(0, 0, 0, 0.45);
+}
+
+html.dark .herbarium-grid {
+    background-image:
+        linear-gradient(to right, rgba(110, 198, 152, 0.06) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(110, 198, 152, 0.06) 1px, transparent 1px);
+}
+
+/* Badges e alertas semânticos suaves adaptados ao modo escuro */
+html.dark .bg-emerald-50,
+html.dark .bg-emerald-50\/60,
+html.dark .bg-emerald-50\/70 {
+    background-color: rgba(25, 89, 58, 0.28) !important;
+}
+html.dark .text-emerald-800,
+html.dark .text-emerald-900 {
+    color: #8FE0B4 !important;
+}
+html.dark .border-emerald-200 {
+    border-color: rgba(69, 194, 131, 0.35) !important;
+}
+html.dark .bg-amber-50,
+html.dark .bg-amber-50\/80 {
+    background-color: rgba(140, 88, 16, 0.25) !important;
+}
+html.dark .text-amber-700,
+html.dark .text-amber-800,
+html.dark .text-amber-900,
+html.dark .text-amber-950 {
+    color: #F4CA7A !important;
+}
+html.dark .border-amber-200,
+html.dark .border-amber-300 {
+    border-color: rgba(232, 162, 59, 0.38) !important;
+}
+html.dark .bg-red-50,
+html.dark .bg-red-50\/70 {
+    background-color: rgba(145, 34, 34, 0.26) !important;
+}
+html.dark .text-red-700,
+html.dark .text-red-800 {
+    color: #F6A2A2 !important;
+}
+html.dark .border-red-200 {
+    border-color: rgba(236, 107, 107, 0.35) !important;
+}
+html.dark .bg-purple-50 {
+    background-color: rgba(94, 52, 150, 0.28) !important;
+}
+html.dark .text-purple-800 {
+    color: #D2B8F8 !important;
+}
+html.dark .border-purple-200 {
+    border-color: rgba(177, 140, 235, 0.35) !important;
+}
+html.dark .bg-stone-100 {
+    background-color: #1F3128 !important;
+}
+html.dark .text-stone-600,
+html.dark .text-stone-700 {
+    color: #B4C8BC !important;
+}
+html.dark .bg-white,
+html.dark .bg-white\/75,
+html.dark .bg-white\/80 {
+    background-color: var(--color-surface) !important;
+}
+
+/* Skin noturna para Leaflet + tiles editoriais sem API key */
+html.dark .leaflet-container {
+    background: #101A15 !important;
+}
+html.dark .ga-tiles-editorial {
+    filter: invert(0.92) hue-rotate(155deg) saturate(0.65) brightness(0.92) contrast(0.95);
+}
+html.dark .leaflet-control-zoom a {
+    background-color: #131F19 !important;
+    color: #E4EDE8 !important;
+    border-bottom-color: #263A30 !important;
+}
+html.dark .leaflet-control-zoom a:hover {
+    background-color: #1A3A2B !important;
+    color: #8FE0B4 !important;
+}
+html.dark .leaflet-control-attribution {
+    background: rgba(13, 21, 17, 0.85) !important;
+    color: #99B0A2 !important;
+}
+
+/* ==========================================================================
  * Base Editorial — Sem transição global em * (preserva 60fps no Leaflet)
  * ========================================================================== */
 @layer base {

@@ -1,4 +1,4 @@
-# Guia de Testes — Green Air v5.3
+# Guia de Testes — Green Air v5.4
 
 O Green Air adota uma pirâmide de testes em três camadas — **Unitários/Segurança PHP**, **Tipagem Estática TypeScript** e **End-to-End (E2E) com Playwright** — garantindo confiabilidade contínua sem bloquear o fluxo de desenvolvimento local em XAMPP.
 
@@ -36,6 +36,7 @@ npm test
 | `tests/Unit/ImportAndSystemTest.php` | Parser CSV PT-BR (`;`), GeoJSON RFC 7946, lotes JSON assíncronos (`parseBatchRows`), rejeição de coordenadas inválidas e backfill WebP em lote (`SystemDiagnosticsService`). |
 | `tests/Unit/OAuthAndMailDriversTest.php` | Prioridade de drivers `MailService` (`auto` Brevo → Resend → SMTP → preview), payloads JSON anti-injeção, URL/state/perfil `GoogleAuthService` (com proteção anti-SSRF no avatar) e hashing SHA-256 de `EmailVerification`. |
 | `tests/Unit/CoreSecurityTest.php` | Injeção automática de `CsrfMiddleware` pelo `Router` em rotas de mutação, escape anti-XSS (`e()`), hashing SHA-256 de tokens de redefinição e prevenção contra SMTP Header Injection. |
+| `tests/Unit/V54FeaturesTest.php` | Fichas botânicas curadas (`BotanicalGuideService`), extração/agregação regional por bairro (`StatsService`), cache `SHA-256` da IA de espécies e segurança das rotas v5.4 (`/especie/{id}`, `/admin/alertas`). |
 
 ---
 

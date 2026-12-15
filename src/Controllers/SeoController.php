@@ -24,6 +24,7 @@ class SeoController extends Controller
                 ['loc' => url(''),              'changefreq' => 'daily',  'priority' => '1.0'],
                 ['loc' => url('mapa'),          'changefreq' => 'daily',  'priority' => '0.9'],
                 ['loc' => url('arvores'),       'changefreq' => 'daily',  'priority' => '0.9'],
+                ['loc' => url('especies'),      'changefreq' => 'weekly', 'priority' => '0.8'],
                 ['loc' => url('estatisticas'),  'changefreq' => 'daily',  'priority' => '0.8'],
                 ['loc' => url('ranking'),       'changefreq' => 'weekly', 'priority' => '0.6'],
                 ['loc' => url('termos'),        'changefreq' => 'yearly', 'priority' => '0.3'],

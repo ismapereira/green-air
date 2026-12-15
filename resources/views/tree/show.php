@@ -55,6 +55,30 @@ $detailIslandProps = [
         </nav>
 
         <div class="flex flex-wrap items-center gap-2">
+            <?php
+            $sizeLower = mb_strtolower((string) ($tree['size'] ?? ''));
+            $treeCo2 = str_contains($sizeLower, 'grande') ? 38 : (str_contains($sizeLower, 'méd') || str_contains($sizeLower, 'med') ? 22 : (str_contains($sizeLower, 'peq') ? 10 : 18));
+            $treeShade = str_contains($sizeLower, 'grande') ? 45 : (str_contains($sizeLower, 'méd') || str_contains($sizeLower, 'med') ? 24 : (str_contains($sizeLower, 'peq') ? 9 : 18));
+            echo island('social-card', [
+                'buttonLabel' => 'Card Stories',
+                'payload' => [
+                    'kind'           => 'tree',
+                    'title'          => (string) $tree['species_name'],
+                    'subtitle'       => $tree['scientific_name'] ?: null,
+                    'badgeText'      => (string) $tree['status_name'],
+                    'badgeColor'     => (string) $statusMeta['color'],
+                    'code'           => (string) $tree['code'],
+                    'photoUrl'       => str_starts_with((string) $tree['photo_url'], 'data:image/svg') ? null : (string) $tree['photo_url'],
+                    'shareUrl'       => url('arvore/' . $tree['id']),
+                    'locationOrMeta' => $tree['address'] ?: ('Coordenadas ' . number_format((float) $tree['latitude'], 4) . ', ' . number_format((float) $tree['longitude'], 4)),
+                    'metrics'        => [
+                        ['label' => 'CO₂ / Ano', 'value' => $treeCo2 . ' kg'],
+                        ['label' => 'Sombra Est.', 'value' => $treeShade . ' m²'],
+                        ['label' => 'Porte', 'value' => (string) ($tree['size'] ?: 'Urbano')],
+                    ],
+                ],
+            ], 'inline-block');
+            ?>
             <a href="<?= url('arvore/' . $tree['id'] . '/placa') ?>"
                class="inline-flex items-center gap-1.5 rounded-xl border border-canopy-200 bg-canopy-50 px-3.5 py-2 text-xs font-semibold text-canopy-900 hover:bg-canopy-100">
                 <?= icon('document', 'w-3.5 h-3.5 text-canopy-700') ?>

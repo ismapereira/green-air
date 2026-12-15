@@ -100,6 +100,9 @@ $toastProps = [
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,400;1,9..144,500&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
+    <!-- Inicialização imediata do tema (Floresta Noturna) antes do CSS para evitar flash branco -->
+    <script>(function(){try{var s=localStorage.getItem('greenair_theme');var d=s?s==='dark':window.matchMedia('(prefers-color-scheme:dark)').matches;if(d){document.documentElement.classList.add('dark');document.documentElement.dataset.theme='dark';var m=document.querySelector('meta[name="theme-color"]');if(m)m.content='#0D1511';}}catch(e){}})();</script>
+
     <!-- Estilos compilados pelo Vite (Tailwind CSS v4 + Design System + Leaflet) -->
     <?= Vite::headTags() ?>
 

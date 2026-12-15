@@ -29,6 +29,7 @@ class PublicController extends Controller
             'statusDistribution'  => $stats->getStatusDistribution(),
             'sizeDistribution'    => $stats->getSizeDistribution(),
             'monthlyGrowth'       => $stats->getMonthlyGrowth(),
+            'neighborhoods'       => $stats->getNeighborhoodComparison(12),
             'topContributors'     => $stats->getTopContributors(8),
             'latestTrees'         => $stats->getLatestTrees(6),
         ]);
@@ -116,8 +117,9 @@ class PublicController extends Controller
         $this->json([
             'success' => true,
             'data'    => [
-                'summary' => $stats->getSummary(),
-                'impact'  => $stats->getEcologicalImpact(),
+                'summary'       => $stats->getSummary(),
+                'impact'        => $stats->getEcologicalImpact(),
+                'neighborhoods' => $stats->getNeighborhoodComparison(12),
                 'species' => $stats->getSpeciesDistribution(),
                 'status'  => $stats->getStatusDistribution(),
                 'sizes'   => $stats->getSizeDistribution(),

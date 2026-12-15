@@ -4,6 +4,21 @@ Todas as mudanças notáveis do projeto são documentadas neste arquivo.
 
 O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [5.4.0] — 2026-12-15
+
+### Enciclopédia Botânica, Card Social Stories/Feed, Central de Alertas, Comparativo por Bairros, Cache IA e Floresta Noturna
+
+#### Adicionado
+- **Enciclopédia / Guia Interativo de Espécies (`/especies` e `/especie/{id}`):** `BotanicalGuideService` (fichas botânicas curadas de origem nativa/exótica, família, floração, calçadas e benefícios ecológicos + fallback dinâmico), `TreeSpecies::catalogWithStats()` / `findWithDetails()`, `SpeciesController`, views editoriais e suporte automático a `?species_id=` e `?risk_only=1` na URL do `MapExplorerIsland` + inclusão de `/especies` no `/sitemap.xml`.
+- **Gerador de Card Compartilhável Social (Stories 9:16 & Feed 1:1):** `resources/ts/lib/socialCardCanvas.ts` e ilha lazy-loaded `SocialCardIsland.tsx` gerando artes PNG `1080px` 100% no navegador via HTML5 Canvas com QR Code real embutido (`qrcode`), download em 1 clique e compartilhamento nativo Web Share API nas fichas `/arvore/{id}` e `/guardiao/{id}`.
+- **Central de Alertas & Manejo Fitossanitário (`/admin/alertas`):** `AdminAlertsController` e view operacional com KPIs clicáveis (*Risco de Queda*, *Doente*, *Poda*), último marco do prontuário sem queries N+1, registro rápido de protocolos técnicos (*Vistoria agendada*, *Poda realizada*, *Tratamento*, *Marcar como Saudável*) gravando em `tree_history`, `audit_logs` e notificando autor/seguidores, além de exportação `GET /admin/alertas/exportar` em CSV UTF-8 seguro para secretarias municipais.
+- **Comparativo entre Bairros / Regiões (`/estatisticas` e `/api/estatisticas`):** `StatsService::extractRegionFromAddress()` e `getNeighborhoodComparison()` agregando endereços Nominatim/manuais por bairro/região com ranking visual de arborização, taxa de saúde (%) e focos de risco/atenção, com links diretos para o catálogo e boletim filtrado por região.
+- **Otimização da IA Botânica (Cache SHA-256 + Miniatura 800px):** `SpeciesIdentificationService::identify()` agora cacheia resultados válidos por `sha256_file` durante 10 min (evitando gasto duplicado de cota na mesma foto), enquanto `TreeFormIsland.tsx` envia uma cópia auxiliar leve de `800px` para `/api/especies/identificar` mantendo a imagem oficial de `1600px` para o cadastro.
+- **Modo Escuro Editorial ("Floresta Noturna"):** tokens semânticos em `resources/css/app.css` para `html.dark` (incluindo filtro noturno dos tiles do Leaflet e recalibração dinâmica dos gráficos Chart.js em `AnalyticsIsland.tsx`), inicialização FOUC-free em `base.php` e `admin.php`, `resources/ts/lib/theme.ts` e botão de alternância Claro/Escuro na `NavbarIsland` e no header administrativo.
+- **Novos Testes Unitários (`tests/Unit/V54FeaturesTest.php`):** cobertura de `BotanicalGuideService`, extração e agregação de bairros em `StatsService`, cache `SHA-256` em `SpeciesIdentificationService` e segurança das rotas v5.4.
+
+---
+
 ## [5.3.0] — 2026-12-10
 
 ### Selos de Conta & Avatar Google, Importador Assíncrono em Lotes, Comparador Antes & Depois e Hardening da IA Botânica

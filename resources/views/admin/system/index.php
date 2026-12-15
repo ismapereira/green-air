@@ -1,6 +1,6 @@
 <?php
 /**
- * Painel de Diagnóstico e Manutenção (/admin/sistema) — Green Air v5.3
+ * Painel de Diagnóstico e Manutenção (/admin/sistema) — Green Air v5.4
  *
  * @var array  $diag
  * @var string $csrfToken
@@ -29,7 +29,7 @@ $thumbPct = $thumbs['total'] > 0 ? (int) round(($thumbs['with_thumb'] / $thumbs[
             <p class="mt-1.5 font-mono text-xl font-semibold <?= $diag['php_ok'] ? 'text-canopy-900' : 'text-status-risk' ?>">
                 PHP <?= e($diag['php_version']) ?>
             </p>
-            <p class="mt-1 text-xs text-ink-500"><?= $diag['php_ok'] ? 'Compatível com v5.3' : 'Recomendado PHP 8.2+' ?></p>
+            <p class="mt-1 text-xs text-ink-500"><?= $diag['php_ok'] ? 'Compatível com v5.4' : 'Recomendado PHP 8.2+' ?></p>
         </div>
 
         <div class="plate-card rounded-2xl p-5">
@@ -72,7 +72,7 @@ $thumbPct = $thumbs['total'] > 0 ? (int) round(($thumbs['with_thumb'] / $thumbs[
                 <div>
                     <h2 class="font-display text-lg font-semibold text-ink-950">Migrations do Banco</h2>
                     <p class="text-xs text-ink-500">
-                        <?= (int) $diag['pending_migrations'] === 0 ? 'Schema 100% atualizado para v5.3' : (int) $diag['pending_migrations'] . ' migration(s) pendente(s)' ?>
+                        <?= (int) $diag['pending_migrations'] === 0 ? 'Schema 100% atualizado para v5.4' : (int) $diag['pending_migrations'] . ' migration(s) pendente(s)' ?>
                     </p>
                 </div>
                 <form method="POST" action="<?= url('admin/sistema/migrar') ?>">

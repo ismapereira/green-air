@@ -18,6 +18,9 @@ import {
     CheckCheck,
     Check,
     Trees,
+    Leaf,
+    Moon,
+    Sun,
     WifiOff,
     RefreshCw,
 } from 'lucide-react';
@@ -26,6 +29,7 @@ import { apiFetch, appUrl, emitToast } from '@/lib/api';
 import { formatRelativeTime } from '@/lib/status';
 import { countOfflineTrees, syncOfflineTrees } from '@/lib/offlineQueue';
 import { buildGroupedNotifications, isNotificationUnread } from '@/lib/notificationGroups';
+import { getActiveTheme, toggleTheme, type ThemeMode } from '@/lib/theme';
 
 interface NavbarProps {
     currentPath: string;
@@ -45,6 +49,7 @@ interface NavLinkItem {
 const NAV_LINKS: NavLinkItem[] = [
     { href: 'mapa', label: 'Mapa', match: '/mapa', icon: Map },
     { href: 'arvores', label: 'Catálogo', match: '/arvores', icon: BookOpen },
+    { href: 'especies', label: 'Espécies', match: '/especie', icon: Leaf },
     { href: 'estatisticas', label: 'Estatísticas', match: '/estatisticas', icon: BarChart3 },
     { href: 'ranking', label: 'Ranking', match: '/ranking', icon: Trophy },
 ];
@@ -71,6 +76,11 @@ export default function NavbarIsland({
     );
     const [offlinePending, setOfflinePending] = useState<number>(0);
     const [syncingOffline, setSyncingOffline] = useState<boolean>(false);
+    const [theme, setTheme] = useState<ThemeMode>(() => getActiveTheme());
+
+    const handleToggleTheme = () => {
+        setTheme(toggleTheme());
+    };
 
     // Monitora conectividade e fila de cadastros offline (Modo Campo PWA)
     useEffect(() => {
@@ -303,6 +313,19 @@ export default function NavbarIsland({
 
                 {/* Ações Direita (Desktop) */}
                 <div className="hidden items-center gap-2.5 md:flex">
+                    <button
+                        type="button"
+                        onClick={handleToggleTheme}
+                        title={theme === 'dark' ? 'Mudar para Herbário Claro' : 'Mudar para Floresta Noturna'}
+                        aria-label="Alternar tema claro e escuro"
+                        className="flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-surface text-ink-600 transition-colors hover:border-line-strong hover:text-ink-950"
+                    >
+                        {theme === 'dark' ? (
+                            <Sun className="h-4 w-4 text-amber-400" />
+                        ) : (
+                            <Moon className="h-4 w-4" />
+                        )}
+                    </button>
                     {(!isOnline || offlinePending > 0) && (
                         <button
                             type="button"
@@ -619,6 +642,18 @@ export default function NavbarIsland({
 
                 {/* Botão Mobile */}
                 <div className="flex items-center gap-2 md:hidden">
+                    <button
+                        type="button"
+                        onClick={handleToggleTheme}
+                        aria-label="Alternar tema claro e escuro"
+                        className="flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-surface text-ink-700"
+                    >
+                        {theme === 'dark' ? (
+                            <Sun className="h-4 w-4 text-amber-400" />
+                        ) : (
+                            <Moon className="h-4 w-4" />
+                        )}
+                    </button>
                     {user && (
                         <a
                             href={appUrl('notificacoes')}

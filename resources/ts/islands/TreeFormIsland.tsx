@@ -92,6 +92,8 @@ export default function TreeFormIsland({
     );
     const [exifGpsApplied, setExifGpsApplied] = useState(false);
     const [compressedPhotoFile, setCompressedPhotoFile] = useState<File | null>(null);
+    // Cópia auxiliar leve (máx. 800px) exclusiva para a chamada de IA botânica (economiza ~60% de dados em 4G)
+    const [aiPhotoFile, setAiPhotoFile] = useState<File | null>(null);
 
     // Identificação assistida de espécies via IA (Pl@ntNet / Gemini Vision)
     const [aiLoading, setAiLoading] = useState(false);
@@ -282,7 +284,48 @@ export default function TreeFormIsland({
         }
     };
 
-    // Extração EXIF GPS (antes da compressão) + compressão client-side (gera .jpg limpo)
+    // Helper reutilizável para redimensionar imagem em Canvas gerando File JPEG limpo
+    const resizeImageToFile = (
+        img: HTMLImageElement,
+        maxDim: number,
+        quality: number,
+        fileName: string
+    ): Promise<File | null> =>
+        new Promise((resolve) => {
+            let { width, height } = img;
+            if (width > maxDim || height > maxDim) {
+                const ratio = Math.min(maxDim / width, maxDim / height);
+                width = Math.round(width * ratio);
+                height = Math.round(height * ratio);
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) {
+                resolve(null);
+                return;
+            }
+            ctx.drawImage(img, 0, 0, width, height);
+            canvas.toBlob(
+                (blob) => {
+                    if (!blob) {
+                        resolve(null);
+                        return;
+                    }
+                    resolve(
+                        new File([blob], fileName, {
+                            type: 'image/jpeg',
+                            lastModified: Date.now(),
+                        })
+                    );
+                },
+                'image/jpeg',
+                quality
+            );
+        });
+
+    // Extração EXIF GPS (antes da compressão) + compressão client-side (1600px oficial + 800px IA)
     const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (!file) return;
@@ -291,6 +334,7 @@ export default function TreeFormIsland({
         setExifGpsApplied(false);
         setAiSuggestions([]);
         setAiPendingSpecies(null);
+        setAiPhotoFile(null);
         setAiMessage(null);
         setCompressing(true);
 
@@ -314,53 +358,29 @@ export default function TreeFormIsland({
             setPreviewUrl(dataUrl);
 
             const img = new Image();
-            img.onload = () => {
-                const maxDim = 1600;
-                let { width, height } = img;
-                if (width > maxDim || height > maxDim) {
-                    const ratio = Math.min(maxDim / width, maxDim / height);
-                    width = Math.round(width * ratio);
-                    height = Math.round(height * ratio);
+            img.onload = async () => {
+                const baseName = file.name.replace(/\.[^.]+$/, '') || 'arvore';
+                const [fullFile, lightAiFile] = await Promise.all([
+                    resizeImageToFile(img, 1600, 0.82, `${baseName}.jpg`),
+                    resizeImageToFile(img, 800, 0.76, `${baseName}-ai.jpg`),
+                ]);
+
+                if (fullFile) {
+                    const dt = new DataTransfer();
+                    dt.items.add(fullFile);
+                    if (fileInputRef.current) {
+                        fileInputRef.current.files = dt.files;
+                    }
+                    setCompressedPhotoFile(fullFile);
+                    setCompressionInfo({
+                        before: beforeLabel,
+                        after: `${Math.round(fullFile.size / 1024)} KB`,
+                    });
                 }
-
-                const canvas = document.createElement('canvas');
-                canvas.width = width;
-                canvas.height = height;
-                const ctx = canvas.getContext('2d');
-                if (!ctx) {
-                    setCompressing(false);
-                    return;
+                if (lightAiFile) {
+                    setAiPhotoFile(lightAiFile);
                 }
-                ctx.drawImage(img, 0, 0, width, height);
-
-                canvas.toBlob(
-                    (blob) => {
-                        if (!blob) {
-                            setCompressing(false);
-                            return;
-                        }
-                        const baseName = file.name.replace(/\.[^.]+$/, '') || 'arvore';
-                        const compressedFile = new File([blob], `${baseName}.jpg`, {
-                            type: 'image/jpeg',
-                            lastModified: Date.now(),
-                        });
-
-                        const dt = new DataTransfer();
-                        dt.items.add(compressedFile);
-                        if (fileInputRef.current) {
-                            fileInputRef.current.files = dt.files;
-                        }
-                        setCompressedPhotoFile(compressedFile);
-
-                        setCompressionInfo({
-                            before: beforeLabel,
-                            after: `${Math.round(compressedFile.size / 1024)} KB`,
-                        });
-                        setCompressing(false);
-                    },
-                    'image/jpeg',
-                    0.82
-                );
+                setCompressing(false);
             };
             img.onerror = () => {
                 setClientError('Não foi possível ler a imagem selecionada. Use JPG, PNG ou WebP.');
@@ -371,9 +391,9 @@ export default function TreeFormIsland({
         reader.readAsDataURL(file);
     };
 
-    // Solicita sugestão de espécie botânica por IA (Pl@ntNet / Gemini Vision)
+    // Solicita sugestão de espécie botânica por IA (Pl@ntNet / Gemini Vision) usando miniatura 800px
     const handleIdentifySpecies = async () => {
-        const photoToAnalyze = compressedPhotoFile || fileInputRef.current?.files?.[0];
+        const photoToAnalyze = aiPhotoFile || compressedPhotoFile || fileInputRef.current?.files?.[0];
         if (!photoToAnalyze) {
             setAiMessage('Selecione primeiro uma fotografia nítida da árvore.');
             return;

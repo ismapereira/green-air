@@ -10,6 +10,7 @@ use GreenAir\Controllers\HomeController;
 use GreenAir\Controllers\PublicController;
 use GreenAir\Controllers\MapController;
 use GreenAir\Controllers\TreeController;
+use GreenAir\Controllers\SpeciesController;
 use GreenAir\Controllers\GuardianController;
 use GreenAir\Controllers\AuthController;
 use GreenAir\Controllers\DashboardController;
@@ -21,6 +22,7 @@ use GreenAir\Controllers\SpeciesAiController;
 use GreenAir\Controllers\SeoController;
 use GreenAir\Controllers\PwaController;
 use GreenAir\Controllers\Admin\AdminDashboardController;
+use GreenAir\Controllers\Admin\AdminAlertsController;
 use GreenAir\Controllers\Admin\AdminUsersController;
 use GreenAir\Controllers\Admin\AdminSuggestionsController;
 use GreenAir\Controllers\Admin\AdminTreesController;
@@ -47,6 +49,8 @@ $router->get('/privacidade', [HomeController::class, 'privacy']);
 
 $router->get('/mapa', [MapController::class, 'index']);
 $router->get('/arvores', [TreeController::class, 'catalog']);
+$router->get('/especies', [SpeciesController::class, 'index']);
+$router->get('/especie/{id}', [SpeciesController::class, 'show']);
 $router->get('/arvore/{id}', [TreeController::class, 'show']);
 $router->get('/arvore/{id}/placa', [TreeController::class, 'plate']);
 $router->get('/guardiao/{id}', [GuardianController::class, 'show']);
@@ -124,6 +128,11 @@ $router->group(['middleware' => ['auth']], function ($router) {
 // ============================================================
 $router->group(['prefix' => '/admin', 'middleware' => ['auth', 'admin']], function ($router) {
     $router->get('', [AdminDashboardController::class, 'index']);
+
+    // Central de Alertas & Manejo Fitossanitário (Risco de Queda, Doentes, Poda)
+    $router->get('/alertas', [AdminAlertsController::class, 'index']);
+    $router->post('/alertas/{id}/acao', [AdminAlertsController::class, 'registerAction']);
+    $router->get('/alertas/exportar', [AdminAlertsController::class, 'exportCsv']);
 
     // Usuários
     $router->get('/usuarios', [AdminUsersController::class, 'index']);
